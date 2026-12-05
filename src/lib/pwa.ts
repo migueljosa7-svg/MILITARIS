@@ -117,12 +117,16 @@ export async function instalarAplicacion(): Promise<boolean> {
 export function registrarServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   if (process.env.NODE_ENV !== "production") return;
-  navigator.serviceWorker
-    .register(`/sw.js?v=${process.env.NEXT_PUBLIC_VERSION_APP}`)
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => {
-      swActivo = true;
-      notificar();
-    })
-    .catch((error) => console.warn("No se pudo registrar el service worker.", error));
+  const registrar = () =>
+    navigator.serviceWorker
+      .register(`/sw.js?v=${process.env.NEXT_PUBLIC_VERSION_APP}`)
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => {
+        swActivo = true;
+        notificar();
+      })
+      .catch((error) => console.warn("No se pudo registrar el service worker.", error));
+  // La precarga para usar sin conexión espera a que la primera pantalla esté lista.
+  if (document.readyState === "complete") void registrar();
+  else window.addEventListener("load", () => void registrar(), { once: true });
 }

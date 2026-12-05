@@ -38,15 +38,21 @@ self.addEventListener("activate", (evento) => {
   );
 });
 
-async function redPrimero(peticion, ruta) {
+/** Red primero, pero si tarda más de 3 s se muestra la copia guardada (y la red la actualiza por detrás). */
+async function redPrimero(evento, ruta) {
   const cache = await caches.open(VERSION);
-  try {
-    const respuesta = await fetch(peticion);
+  const guardada = await cache.match(ruta);
+  const red = fetch(evento.request).then(async (respuesta) => {
     if (respuesta.ok) await cache.put(ruta, respuesta.clone());
     return respuesta;
+  });
+  evento.waitUntil(red.catch(() => {}));
+  try {
+    if (!guardada) return await red;
+    return await Promise.race([red, new Promise((resolve) => setTimeout(() => resolve(guardada), 3000))]);
   } catch (error) {
-    const guardada = (await cache.match(ruta)) ?? (await cache.match("/"));
-    if (guardada) return guardada;
+    const reserva = guardada ?? (await cache.match("/"));
+    if (reserva) return reserva;
     throw error;
   }
 }
@@ -67,7 +73,7 @@ self.addEventListener("fetch", (evento) => {
 
   if (request.mode === "navigate") {
     // La consulta (?tab=…) no cambia el HTML: se guarda y se busca solo por la ruta.
-    if (PAGINAS.includes(url.pathname)) evento.respondWith(redPrimero(request, url.pathname));
+    if (PAGINAS.includes(url.pathname)) evento.respondWith(redPrimero(evento, url.pathname));
     return;
   }
   if (url.pathname.startsWith("/_next/static/") || ARCHIVOS.includes(url.pathname)) {
