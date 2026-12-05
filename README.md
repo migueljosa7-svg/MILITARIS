@@ -3,7 +3,8 @@
 PWA para resolver gestiones administrativas cotidianas en pocos pasos, desde el móvil o el ordenador.
 
 > **Entorno de demostración.** Todas las personas, unidades, destinos, tarifas y documentos son ficticios.
-> No hay backend, ni autenticación real, ni cifrado, ni conexión con ningún sistema oficial, ni GPS.
+> No hay backend, ni autenticación real, ni cifrado, ni conexión con ningún sistema oficial. La ubicación (GPS)
+> es opcional, está apagada de serie y solo se usa si la persona la activa.
 > No introduzcas información real. Ver [SECURITY.md](SECURITY.md).
 
 ## 1. Qué incluye
@@ -14,11 +15,15 @@ PWA para resolver gestiones administrativas cotidianas en pocos pasos, desde el 
 | **Fichaje** `/fichaje` | Entrada, pausa, reanudar y salida; correcciones con aprobación; resumen semanal y mensual; justificante (pantalla, imprimir/PDF, descarga HTML, guardar en Documentos); historial filtrable |
 | **Gestiones** `/gestiones` | Bandeja única, solicitudes (borrador, envío, seguimiento, adjuntos), comisiones y dietas con cálculo orientativo, calendario con recordatorios, panel de responsables (aprobaciones, personal, informes CSV, auditoría) |
 | **Documentos** `/documentos` | Subida y captura con cámara en 2 pasos, 4 plantillas, tipos y etiquetas, búsqueda, vista previa, reutilización en solicitudes, comisiones y correos |
-| **Perfil** `/perfil` | Datos ficticios, comunicaciones simuladas, asistente guiado (reglas fijas, sin IA externa), instalación PWA, exportar/importar/restablecer |
+| **Perfil** `/perfil` | Datos ficticios, mensajes simulados, ayuda guiada (reglas fijas, sin IA externa) y Ajustes: tamaño de letra, ubicación, instalación y copias |
 
 **Automatizaciones simuladas:** al enviar una solicitud o comisión se crean la entrada en la bandeja (solicitante y responsable), el hito en el calendario y el registro de auditoría. Al resolverla se avisa al solicitante; si es una corrección aprobada, se actualiza el historial de fichajes. Al fichar salida se actualiza el resumen y se ofrece el justificante.
 
 **Pensada para quien se agobia:** solicitudes en 2 pasos y viajes en 3 con textos ya escritos, botones de al menos 48 px, y después de cada acción un mensaje que dice qué ha pasado.
+
+**Ubicación opcional:** apagada de serie. Se activa en Fichaje o en Perfil → Ajustes. Se pide solo al fichar o al pulsar un botón (nunca en segundo plano), se guarda redondeada (unos 100 m) y se borra en un toque. Si se deniega o falla, se ficha igual.
+
+**Letra:** normal, grande o muy grande. Antes de borrar algo o de salir con cambios sin guardar, la app pregunta.
 
 **Perfiles de prueba:** Lucía (Tropa/Marinería), Marcos (Suboficial/Oficial), Elena (Mando/Responsable) y Pablo (Tropa).
 
@@ -33,7 +38,7 @@ src/
   data/            seedData · usuarios · catálogos · plantillas
   lib/             db (IndexedDB) · copia (validación de JSON) · acciones (lógica y automatizaciones)
                    validacion · fichaje · fechas · comisiones · justificante · mensajes · pwa
-                   asistente · busqueda · archivos · ids · utils
+                   asistente · busqueda · archivos · ubicacion · ids · utils
   lib/adapters/    AuthProvider · StorageAdapter · AuditLogger (sustituibles en la Fase 2)
   lib/security/    esquemas · saneado de textos · comprobación de archivos
   components/
@@ -97,7 +102,10 @@ La política de contenido bloquea la barra de comentarios que Vercel añade a la
 - [ ] Como Mando: aprobar, devolver y rechazar (las dos últimas exigen comentario).
 - [ ] Preparar un viaje con vehículo propio y revisar el cálculo.
 - [ ] Hacer una foto con el móvil, subir un PDF, buscar y previsualizar.
-- [ ] Intentar subir un archivo renombrado (p. ej. un texto como .png): debe rechazarse.
+- [ ] Intentar subir un Word: debe explicar que hay que pasarlo a PDF o hacer una foto.
+- [ ] Cambiar la clasificación de un documento, guardar y usarlo en un viaje.
+- [ ] Activar la ubicación, aceptar el permiso, fichar y borrarla. Repetir denegando el permiso.
+- [ ] Poner la letra «Muy grande» y recorrer las secciones.
 - [ ] Usar una plantilla en una solicitud y en un correo.
 - [ ] Preguntar al asistente «quiero vacaciones» y revisar datos que faltan.
 - [ ] Crear un recordatorio y marcarlo como hecho.
@@ -110,7 +118,7 @@ La política de contenido bloquea la barra de comentarios que Vercel añade a la
 - La app instalada en iPhone guarda sus datos aparte de Safari.
 - Los roles son un selector: no protegen nada.
 - La auditoría es ilustrativa y puede modificarse.
-- Máximo 4 MB por archivo. Las fotos se reducen y se guardan como JPG sin metadatos.
-- Correos, aprobaciones, ubicación, tarifas y asistente son simulados.
+- Máximo 8 MB por archivo. Las fotos se reducen y se guardan como JPG sin metadatos.
+- Correos, aprobaciones, tarifas y asistente son simulados. La ubicación, si se activa, es real.
 
 Antes de usar datos reales haría falta, como mínimo: backend, autenticación robusta, control de permisos en servidor, cifrado, auditoría inalterable y las autorizaciones y homologaciones que exija la organización.
