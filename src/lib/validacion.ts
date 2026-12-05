@@ -1,5 +1,5 @@
 import type { Comision, CorreccionFichaje, Datos, ErroresCampos, Solicitud } from "@/types";
-import { aISODia, esDiaValido, formatoRango } from "./fechas";
+import { aISODia, desdeISODia, esDiaValido, formatoRango, sumarDias } from "./fechas";
 
 export const NOMBRES_CAMPOS: Record<string, string> = {
   titulo: "Título",
@@ -35,14 +35,16 @@ export function validarCorreccion(c: CorreccionFichaje, ahora: Date = new Date()
   else if (c.fecha > hoy) e["correccion.fecha"] = "No se pueden corregir días futuros.";
   if (!hora.test(c.entrada)) e["correccion.entrada"] = "Indica la hora de entrada.";
   if (!hora.test(c.salida)) e["correccion.salida"] = "Indica la hora de salida.";
-  if (hora.test(c.entrada) && hora.test(c.salida)) {
+  if (hora.test(c.entrada) && hora.test(c.salida) && !e["correccion.fecha"]) {
     const min = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
-    const duracion = min(c.salida) - min(c.entrada);
-    if (duracion <= 0) e["correccion.salida"] = "La salida debe ser posterior a la entrada (mismo día).";
+    const duracion = min(c.salida) - min(c.entrada) + (c.salidaDiaSiguiente ? 1440 : 0);
+    if (duracion <= 0) e["correccion.salida"] = "La salida es anterior a la entrada. Si saliste al día siguiente, marca la casilla.";
     else if (!(c.pausaMinutos >= 0 && c.pausaMinutos < duracion))
       e["correccion.pausaMinutos"] = "La pausa debe ser menor que la jornada.";
+    const diaSalida = c.salidaDiaSiguiente ? aISODia(sumarDias(desdeISODia(c.fecha), 1)) : c.fecha;
     const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
-    if (c.fecha === hoy && min(c.salida) > ahoraMin) e["correccion.salida"] = "La salida no puede estar en el futuro.";
+    if (diaSalida > hoy || (diaSalida === hoy && min(c.salida) > ahoraMin))
+      e["correccion.salida"] = "Esa hora de salida todavía no ha llegado.";
   }
   return e;
 }
@@ -51,7 +53,14 @@ export function validarSolicitud(s: Solicitud, datos: Datos, ahora: Date = new D
   const e: ErroresCampos = {};
   if (s.titulo.trim().length < 3) e.titulo = "Escribe un título corto (mínimo 3 letras).";
   if (s.motivo.trim().length < 5) e.motivo = "Explica el motivo en una frase.";
-  if (s.correccion) return { ...e, ...validarCorreccion(s.correccion, ahora) };
+  if (s.correccion) {
+    const fallos = validarCorreccion(s.correccion, ahora);
+    const repetida = datos.solicitudes.some(
+      (o) => o.id !== s.id && o.userId === s.userId && o.estado === "pendiente" && o.correccion?.fecha === s.correccion!.fecha,
+    );
+    if (repetida) fallos["correccion.fecha"] = "Ya pediste corregir ese día y está esperando respuesta.";
+    return { ...e, ...fallos };
+  }
 
   const ausencia = s.tipo === "vacaciones" || s.tipo === "permiso";
   if (ausencia || s.tipo === "incidencia") validarFechas(e, s.fechaInicio, s.fechaFin, ausencia);

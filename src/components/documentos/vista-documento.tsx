@@ -20,7 +20,7 @@ const SUGERIDAS = ["cita", "tren", "hotel", "comida", "ticket"];
 export const separarEtiquetas = (s: string) =>
   [...new Set(s.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))].slice(0, 8);
 
-function Contenido({ doc }: { doc: Documento }) {
+export function Contenido({ doc }: { doc: Documento }) {
   // El PDF se muestra mediante una URL temporal que se libera al cerrar.
   const montarPdf = useCallback(
     (marco: HTMLIFrameElement | null) => {
@@ -46,12 +46,12 @@ function Contenido({ doc }: { doc: Documento }) {
   return <pre className="max-h-[45dvh] overflow-auto rounded-lg border bg-card p-3 text-sm break-words whitespace-pre-wrap">{dataUrlATexto(doc.dataUrl)}</pre>;
 }
 
-/** Elegir en qué viaje se usa el documento. */
+/** Elegir en qué comisión se usa el documento. */
 function ElegirViaje({ doc, onCerrar, onNuevo }: { doc: Documento; onCerrar: () => void; onNuevo: () => void }) {
   const { datos, usuario, ejecutar } = useSesion();
   const viajes = datos.comisiones.filter((c) => c.userId === usuario.id && c.estado !== "aprobada" && c.estado !== "rechazada");
   return (
-    <Modal titulo="¿En qué viaje?" onCerrar={onCerrar}>
+    <Modal titulo="¿En qué comisión?" onCerrar={onCerrar}>
       <ul className="grid gap-3">
         {viajes.map((c) => {
           const ya = c.adjuntos.includes(doc.id);
@@ -63,16 +63,16 @@ function ElegirViaje({ doc, onCerrar, onNuevo }: { doc: Documento; onCerrar: () 
                 className="h-auto min-h-16 w-full justify-start py-3 text-left whitespace-normal"
                 onClick={async () => {
                   const ok = await ejecutar((d) => vincularDocumento(d, c.id, doc.id), {
-                    titulo: "Añadido al viaje",
-                    detalle: `Va en «${c.destino || "viaje sin destino"}».`,
-                    accion: { texto: "Ver el viaje", href: `/gestiones?tab=comisiones&ver=${c.id}` },
+                    titulo: "Añadido a la comisión",
+                    detalle: `Va en la comisión a «${c.destino || "destino sin indicar"}».`,
+                    accion: { texto: "Ver la comisión", href: `/gestiones?tab=comisiones&ver=${c.id}` },
                   });
                   if (ok) onCerrar();
                 }}
               >
                 <Plane aria-hidden />
                 <span className="min-w-0">
-                  <span className="block font-bold">{c.destino || "Viaje sin destino"}</span>
+                  <span className="block font-bold">{c.destino || "Comisión sin destino"}</span>
                   <span className="block text-sm">{ya ? "Ya está añadido" : formatoRango(c.fechaInicio, c.fechaFin)}</span>
                 </span>
               </Button>
@@ -80,7 +80,7 @@ function ElegirViaje({ doc, onCerrar, onNuevo }: { doc: Documento; onCerrar: () 
           );
         })}
       </ul>
-      <Button size="lg" onClick={onNuevo}><Plus aria-hidden /> Crear un viaje nuevo</Button>
+      <Button size="lg" onClick={onNuevo}><Plus aria-hidden /> Crear una comisión nueva</Button>
     </Modal>
   );
 }

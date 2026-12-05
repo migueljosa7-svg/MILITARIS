@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { useState } from "react";
+import { Download, FileText } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/comunes/basicos";
+import { Contenido } from "@/components/documentos/vista-documento";
 import { ESTADOS_TRAMITE, TIPOS_SOLICITUD, TRANSPORTES } from "@/data/catalogos";
 import { nombreDe } from "@/data/usuarios";
 import type { ClaseTramite } from "@/lib/acciones";
@@ -31,12 +35,13 @@ export function DesgloseComision({ comision }: { comision: Comision }) {
 
 export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { clase: ClaseTramite; tramite: Solicitud | Comision; enlazarAdjuntos?: boolean }) {
   const { datos } = useSesion();
+  const [visto, setVisto] = useState<string | null>(null);
   const filas: [string, string][] = [];
   if (clase === "solicitud") {
     const s = tramite as Solicitud;
     filas.push(["Tipo", TIPOS_SOLICITUD[s.tipo]]);
     if (s.correccion) {
-      filas.push(["Corrección", `Entrada ${s.correccion.entrada} · Salida ${s.correccion.salida} · Pausa ${s.correccion.pausaMinutos} min`]);
+      filas.push(["Corrección", `Entrada ${s.correccion.entrada} · Salida ${s.correccion.salida}${s.correccion.salidaDiaSiguiente ? " (día siguiente)" : ""} · Pausa ${s.correccion.pausaMinutos} min`]);
     }
     filas.push(["Fechas", formatoRango(s.fechaInicio, s.fechaFin)], ["Motivo", s.motivo || "—"]);
     if (s.ubicacion) filas.push(["Ubicación", describirUbicacion(s.ubicacion)]);
@@ -51,6 +56,7 @@ export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { cla
     if (c.observaciones) filas.push(["Observaciones", c.observaciones]);
   }
   filas.push(["Responsable", tramite.responsableId ? nombreDe(tramite.responsableId) : "Resolución simulada"]);
+  const abierto = datos.documentos.find((d) => d.id === visto);
   const adjuntos = tramite.adjuntos.map((id) => datos.documentos.find((d) => d.id === id)).filter((d) => d !== undefined);
 
   return (
@@ -72,8 +78,8 @@ export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { cla
               {enlazarAdjuntos ? (
                 <Link href={`/documentos?ver=${d.id}`} className="flex min-h-12 min-w-0 items-center truncate underline">{d.nombre}</Link>
               ) : (
-                <button type="button" className="min-h-12 min-w-0 truncate text-left underline" onClick={() => descargarDocumento(d)}>
-                  Descargar {d.nombre}
+                <button type="button" className="min-h-12 min-w-0 truncate text-left underline" onClick={() => setVisto(d.id)}>
+                  Ver {d.nombre}
                 </button>
               )}
             </li>
@@ -89,6 +95,13 @@ export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { cla
             </li>
           ))}
         </ol>
+      )}
+      {abierto && (
+        <Modal titulo={abierto.nombre} onCerrar={() => setVisto(null)}>
+          <Contenido doc={abierto} />
+          <Button variant="outline" onClick={() => descargarDocumento(abierto)}><Download aria-hidden /> Descargar</Button>
+          <Button onClick={() => setVisto(null)}>Volver</Button>
+        </Modal>
       )}
     </div>
   );

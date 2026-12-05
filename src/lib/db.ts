@@ -150,11 +150,7 @@ export async function restablecerDemo(usuarioActivoId: string | null, letra: Aju
 }
 
 export function exportarJSON(estado: Estado): string {
-  return JSON.stringify(
-    { app: "MILITARIS-DEMO", version: 1, exportadoEn: new Date().toISOString(), ...estado },
-    null,
-    2,
-  );
+  return JSON.stringify({ app: "MILITARIS-DEMO", version: 1, exportadoEn: new Date().toISOString(), ...estado });
 }
 
 export async function importarJSON(texto: string): Promise<void> {

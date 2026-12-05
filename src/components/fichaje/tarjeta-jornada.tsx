@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Coffee, LogIn, LogOut, MapPin, Play, TriangleAlert } from "lucide-react";
+import { Coffee, LogIn, LogOut, MapPin, Play, TriangleAlert, Undo2 } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Modal } from "@/components/comunes/basicos";
+import { BotonConfirmar, Modal } from "@/components/comunes/basicos";
 import { useAhora } from "@/components/comunes/hooks";
 import { MARCAS } from "@/data/catalogos";
-import { fichar } from "@/lib/acciones";
+import { deshacerFichaje, fichar, sePuedeDeshacer } from "@/lib/acciones";
 import { aISODia, formatoDia, formatoDuracion, formatoHora } from "@/lib/fechas";
-import { estadoDe, jornadaActual, jornadaOlvidada, minutosEntre } from "@/lib/fichaje";
+import { estadoDe, jornadaActual, jornadaOlvidada, minutosDe, minutosEntre } from "@/lib/fichaje";
 import { cn } from "@/lib/utils";
 import { LineaUbicacion, useUbicacionAlFichar } from "./ubicacion";
 import type { EstadoJornada, TipoMarca } from "@/types";
@@ -64,6 +64,18 @@ export function TarjetaJornada() {
   const hoy = aISODia(ahora);
   const minutosHoy = minutosEntre(datos.jornadas, usuario.id, hoy, hoy, ahora);
   const { principal, secundaria } = ACCIONES[estado];
+  const deshacible = propia && sePuedeDeshacer(propia, ahora) ? propia : undefined;
+  // Un turno que empezó ayer sigue contando aunque haya pasado la medianoche.
+  const turnoDeAyer = propia && propia.fecha !== hoy && estado !== "finalizada" ? propia : undefined;
+
+  async function deshacer() {
+    const marca = deshacible?.marcas.at(-1);
+    if (!deshacible || !marca) return;
+    ubicacion.limpiar();
+    if (await ejecutar((d) => deshacerFichaje(d, usuario.id, deshacible.id, marca.hora), { titulo: "Fichaje deshecho", detalle: "Todo está como antes de pulsar." })) {
+      setSalida(null);
+    }
+  }
 
   async function marcar(tipo: TipoMarca) {
     if (enCurso.current) return;
@@ -97,7 +109,8 @@ export function TarjetaJornada() {
         </p>
         <p className="text-3xl leading-tight font-extrabold text-balance" data-testid="estado-jornada">{ESTADO_CLARO[estado].titulo}</p>
         <p className="mt-1 text-lg">
-          Hoy llevas <strong className="tabular-nums">{formatoDuracion(minutosHoy)}</strong>
+          {turnoDeAyer ? "En este turno llevas " : "Hoy llevas "}
+          <strong className="tabular-nums">{formatoDuracion(turnoDeAyer ? minutosDe(turnoDeAyer, ahora).trabajados : minutosHoy)}</strong>
         </p>
         {ultimaMarca && (
           <p className="text-muted-foreground">
@@ -140,6 +153,18 @@ export function TarjetaJornada() {
         )}
       </div>
 
+      {deshacible && (
+        <BotonConfirmar
+          className="h-auto min-h-12 bg-card py-2 whitespace-normal text-foreground"
+          pregunta={`¿Deshacer «${MARCAS[deshacible.marcas.at(-1)!.tipo].toLowerCase()}» de las ${formatoHora(deshacible.marcas.at(-1)!.hora)}?`}
+          detalle="Se quitará ese fichaje y volverás a como estabas."
+          si="Sí, deshacer"
+          onConfirmar={deshacer}
+        >
+          <Undo2 aria-hidden /> Me he equivocado: deshacer
+        </BotonConfirmar>
+      )}
+
       <LineaUbicacion estado={ubicacion.estado} />
       {ajustes.ubicacionActivada && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -174,6 +199,9 @@ export function TarjetaJornada() {
             <Link href={`/fichaje?justificante=${salida.fecha}`} onClick={() => setSalida(null)}>Ver mi justificante</Link>
           </Button>
           <Button size="lg" variant="outline" onClick={() => setSalida(null)}>Terminar</Button>
+          <Button variant="ghost" className="h-auto min-h-12 py-2 whitespace-normal" onClick={deshacer}>
+            <Undo2 aria-hidden /> No quería salir: deshacer
+          </Button>
         </Modal>
       )}
     </Card>

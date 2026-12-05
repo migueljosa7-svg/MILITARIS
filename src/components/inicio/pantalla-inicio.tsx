@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ALargeSmall, Camera, Clock, FilePlus2, HelpCircle, Inbox, Repeat } from "lucide-react";
+import { ALargeSmall, Camera, Clock, FilePlus2, HelpCircle, Inbox, Repeat, Users } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Tarjeta, Vacio } from "@/components/comunes/basicos";
@@ -10,13 +10,17 @@ import { TarjetaJornada } from "@/components/fichaje/tarjeta-jornada";
 import { ElementoLista } from "@/components/gestiones/bandeja";
 import { DialogoPerfiles } from "@/components/layout/selector-perfil";
 import { BotonInstalar } from "@/components/perfil/gestor-pwa";
-import { bandejaDe, esPendiente } from "@/lib/acciones";
+import { bandejaDe, esEnEspera, esPendiente } from "@/lib/acciones";
+import { auth } from "@/lib/adapters";
 
 export function PantallaInicio() {
   const { datos, usuario } = useSesion();
   const [perfiles, setPerfiles] = useState(false);
   const elementos = bandejaDe(datos, usuario.id);
   const pendientes = elementos.filter(esPendiente);
+  const porRevisar = auth.puede(usuario, "panel.ver") ? pendientes.filter((b) => b.categoria === "pendiente") : [];
+  const propios = pendientes.filter((b) => !porRevisar.includes(b));
+  const esperando = elementos.filter(esEnEspera).length;
   const avisosNuevos = elementos.filter((b) => b.categoria === "notificacion" && !b.leido);
 
   const acciones = [
@@ -38,6 +42,13 @@ export function PantallaInicio() {
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <div className="grid gap-6">
           <TarjetaJornada />
+          {porRevisar.length > 0 && (
+            <Button asChild size="lg" className="h-auto min-h-16 py-3 text-lg whitespace-normal">
+              <Link href="/gestiones?tab=panel">
+                <Users aria-hidden /> Tu equipo espera respuesta: revisar {porRevisar.length}
+              </Link>
+            </Button>
+          )}
           <section aria-label="Acciones rápidas">
             <h2 className="mb-3 text-xl font-bold">¿Qué necesitas hacer?</h2>
             <ul className="grid grid-cols-2 gap-3">
@@ -66,15 +77,20 @@ export function PantallaInicio() {
               </Tarjeta>
             )}
             <Tarjeta titulo="Te queda por hacer">
-              {pendientes.length === 0 ? (
-                <Vacio texto="Nada pendiente. ¡Todo al día!" />
+              {propios.length === 0 ? (
+                <Vacio texto={porRevisar.length ? "Nada tuyo pendiente. Solo revisar a tu equipo." : "Nada pendiente. ¡Todo al día!"} />
               ) : (
                 <>
-                  <ul className="grid gap-3">{pendientes.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
-                  {pendientes.length > 2 && (
-                    <Button asChild variant="outline"><Link href="/gestiones?tab=bandeja">Ver los {pendientes.length}</Link></Button>
+                  <ul className="grid gap-3">{propios.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
+                  {propios.length > 2 && (
+                    <Button asChild variant="outline"><Link href="/gestiones?tab=bandeja">Ver los {propios.length}</Link></Button>
                   )}
                 </>
+              )}
+              {esperando > 0 && (
+                <Button asChild variant="ghost" className="h-auto min-h-12 py-2 whitespace-normal">
+                  <Link href="/gestiones?tab=bandeja">Esperando respuesta: {esperando}</Link>
+                </Button>
               )}
             </Tarjeta>
           </section>

@@ -83,6 +83,8 @@ export interface CorreccionFichaje {
   entrada: string;
   salida: string;
   pausaMinutos: number;
+  /** Turno de noche o guardia: la salida es del día siguiente. */
+  salidaDiaSiguiente?: boolean;
 }
 
 export interface Solicitud extends Tramite {

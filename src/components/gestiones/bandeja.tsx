@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Pestanas, Tarjeta, Vacio } from "@/components/comunes/basicos";
 import { useParametros } from "@/components/comunes/hooks";
 import { CATEGORIAS_BANDEJA } from "@/data/catalogos";
-import { bandejaDe, esPendiente, marcarBandeja } from "@/lib/acciones";
+import { bandejaDe, esEnEspera, esPendiente, marcarBandeja } from "@/lib/acciones";
 import { formatoMomento } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 import type { CategoriaBandeja, ElementoBandeja } from "@/types";
@@ -39,8 +39,11 @@ export function ElementoLista({ item, simple = false }: { item: ElementoBandeja;
         {!simple && (
           <div className="mt-3 flex flex-wrap gap-3">
             <Button asChild size="sm"><Link href={item.href} onClick={() => !item.leido && marcar({ leido: true })}>Abrir</Link></Button>
-            {item.categoria === "notificacion" || item.categoria === "documento" ? (
-              !item.leido && <Button size="sm" variant="outline" onClick={() => marcar({ leido: true })}><Check aria-hidden /> Leído</Button>
+            {item.categoria !== "recordatorio" ? (
+              // Revisiones, borradores y solicitudes se cierran solos al resolverlos o enviarlos.
+              (item.categoria === "notificacion" || item.categoria === "documento") && !item.leido && (
+                <Button size="sm" variant="outline" onClick={() => marcar({ leido: true })}><Check aria-hidden /> Leído</Button>
+              )
             ) : (
               <Button size="sm" variant="outline" onClick={() => marcar({ hecho: !item.hecho, leido: true }, item.hecho ? "Reabierto" : "Marcado como hecho")}>
                 {item.hecho ? <Undo2 aria-hidden /> : <Check aria-hidden />} {item.hecho ? "Reabrir" : "Hecho"}
@@ -60,6 +63,7 @@ export function Bandeja() {
   const filtro = pedido === "notificacion" || pedido === "todo" ? pedido : "pendientes";
   const todos = bandejaDe(datos, usuario.id);
   const lista = todos.filter((b) => (filtro === "todo" ? true : filtro === "pendientes" ? esPendiente(b) : b.categoria === filtro));
+  const esperando = filtro === "pendientes" ? todos.filter(esEnEspera) : [];
   const sinLeer = lista.filter((b) => !b.leido);
 
   return (
@@ -74,13 +78,22 @@ export function Bandeja() {
           { id: "todo", texto: "Todo" },
         ]}
       />
-      {lista.length === 0 ? (
-        <Vacio texto={filtro === "pendientes" ? "¡Todo al día! No tienes nada pendiente." : "Aquí no hay nada todavía."} />
-      ) : (
-        <ul className="grid gap-3" data-testid="bandeja">
-          {lista.map((b) => <ElementoLista key={b.id} item={b} />)}
-        </ul>
-      )}
+      <div className="grid gap-3" data-testid="bandeja">
+        {lista.length === 0 ? (
+          <Vacio texto={filtro === "pendientes" ? "¡Todo al día! No tienes que hacer nada." : "Aquí no hay nada todavía."}>
+            {filtro !== "todo" && <Button variant="outline" onClick={() => fijar({ filtro: "todo" })}>Ver todo</Button>}
+          </Vacio>
+        ) : (
+          <ul className="grid gap-3">{lista.map((b) => <ElementoLista key={b.id} item={b} />)}</ul>
+        )}
+        {esperando.length > 0 && (
+          <section className="grid gap-3 border-t pt-3" data-testid="esperando">
+            <h3 className="font-bold">Enviado, esperando respuesta ({esperando.length})</h3>
+            <p className="text-sm text-muted-foreground">No tienes que hacer nada.</p>
+            <ul className="grid gap-3">{esperando.map((b) => <ElementoLista key={b.id} item={b} />)}</ul>
+          </section>
+        )}
+      </div>
       {sinLeer.length > 0 && (
         <Button variant="ghost" onClick={() => ejecutar((d) => sinLeer.flatMap((b) => marcarBandeja(d, b.id, { leido: true })), "Todo marcado como leído")}>
           <Check aria-hidden /> Marcar todo como leído

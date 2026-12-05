@@ -11,7 +11,8 @@ import { aISODia, formatoDia } from "@/lib/fechas";
 import { minutosDe } from "@/lib/fichaje";
 import { validarSolicitud } from "@/lib/validacion";
 import { nombreDe } from "@/data/usuarios";
-import type { ErroresCampos, Jornada, Solicitud } from "@/types";
+import type { CorreccionFichaje, ErroresCampos, Jornada, Solicitud } from "@/types";
+import { CasillaNoche } from "./casilla-noche";
 
 const MOTIVOS = ["Olvidé fichar la entrada", "Olvidé fichar la salida", "La hora registrada no es correcta", "Fallo del dispositivo"];
 
@@ -20,7 +21,7 @@ const hhmm = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-function propuesta(jornadas: Jornada[], userId: string, fecha: string) {
+function propuesta(jornadas: Jornada[], userId: string, fecha: string): Omit<CorreccionFichaje, "fecha"> {
   const delDia = jornadas
     .filter((j) => j.userId === userId && j.fecha === fecha && j.marcas.length)
     .sort((a, b) => a.marcas[0].hora.localeCompare(b.marcas[0].hora));
@@ -61,6 +62,7 @@ export function DialogoCorreccion({ fechaInicial, onCerrar }: { fechaInicial: st
   }
 
   const err = (c: string) => errores[`correccion.${c}`];
+  const habitual = usuario.turno.match(/(\d{2}:\d{2}) a (\d{2}:\d{2})/);
 
   return (
     <Modal
@@ -83,13 +85,24 @@ export function DialogoCorreccion({ fechaInicial, onCerrar }: { fechaInicial: st
             }}
           />
         </Campo>
+        {habitual && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-auto min-h-12 py-2 whitespace-normal"
+            onClick={() => setHoras({ entrada: habitual[1], salida: habitual[2], pausaMinutos: horas.pausaMinutos })}
+          >
+            Poner mi horario habitual ({habitual[1]} a {habitual[2]})
+          </Button>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Campo id="c-entrada" etiqueta="Entrada" error={err("entrada")}>
             <Input {...conError("c-entrada", err("entrada"))} type="time" value={horas.entrada} onChange={(e) => setHoras({ ...horas, entrada: e.target.value })} />
           </Campo>
           <Campo id="c-salida" etiqueta="Salida" error={err("salida")}>
-            <Input {...conError("c-salida", err("salida"))} type="time" value={horas.salida} onChange={(e) => setHoras({ ...horas, salida: e.target.value })} />
+            <Input {...conError("c-salida", err("salida"))} type="time" value={horas.salida} onChange={(e) => setHoras({ ...horas, salida: e.target.value, salidaDiaSiguiente: false })} />
           </Campo>
+          <CasillaNoche valor={horas} onCambiar={(salidaDiaSiguiente) => setHoras({ ...horas, salidaDiaSiguiente })} />
         </div>
         <Campo id="c-pausa" etiqueta="Minutos de pausa" error={err("pausaMinutos")}>
           <Input

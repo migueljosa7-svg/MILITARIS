@@ -10,12 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { SelectorAdjuntos } from "@/components/comunes/adjuntos";
 import { BotonConfirmar, Campo, conError, Modal, Tarjeta, Vacio } from "@/components/comunes/basicos";
-import { useParametros } from "@/components/comunes/hooks";
+import { useParametros, useRescate } from "@/components/comunes/hooks";
 import { CONTACTOS } from "@/data/catalogos";
 import { PLANTILLAS_CORREO } from "@/data/plantillas";
 import { nombreCompleto } from "@/data/usuarios";
 import { borrarComunicacion, guardarComunicacion } from "@/lib/acciones";
 import { formatoMomento } from "@/lib/fechas";
+import { RESCATADO } from "@/lib/mensajes";
 import { nuevoId } from "@/lib/ids";
 import type { Comunicacion, ErroresCampos } from "@/types";
 
@@ -32,6 +33,14 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
   const [inicialJson] = useState(() => JSON.stringify(inicial));
   const sinGuardar = JSON.stringify(m) !== inicialJson;
 
+  const cierreVoluntario = useRescate(sinGuardar, () => {
+    void ejecutar((d) => guardarComunicacion(d, usuario, m, false), RESCATADO);
+  });
+  const cerrar = () => {
+    cierreVoluntario();
+    onCerrar();
+  };
+
   async function guardar(enviar: boolean): Promise<boolean> {
     const fallos: ErroresCampos = {};
     if (enviar) {
@@ -42,16 +51,18 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
     setErrores(fallos);
     if (Object.keys(fallos).length) return false;
     setGuardando(true);
+    cierreVoluntario();
     const ok = await ejecutar((d) => guardarComunicacion(d, usuario, m, enviar), enviar
       ? { titulo: "Mensaje enviado (simulado)", detalle: "Queda guardado en Mensajes. No ha salido ningún correo real." }
       : { titulo: "Guardado para luego", detalle: "Lo tienes en Mensajes y en «Mis pendientes»." });
     setGuardando(false);
     if (ok) onCerrar();
+    else cierreVoluntario(false);
     return ok;
   }
 
   return (
-    <Modal titulo={esBorradorGuardado ? "Borrador" : "Nuevo aviso / correo"} descripcion="Simulado: nunca se envía nada fuera de este dispositivo." onCerrar={onCerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
+    <Modal titulo={esBorradorGuardado ? "Borrador" : "Nuevo aviso / correo"} descripcion="Simulado: nunca se envía nada fuera de este dispositivo." onCerrar={cerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
       <form noValidate className="grid gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); void guardar(true); }}>
         <Campo id="m-plantilla" etiqueta="Usar plantilla (opcional)">
           <NativeSelect
@@ -99,7 +110,7 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
           <Button type="submit" size="lg" disabled={guardando}><Send aria-hidden /> Enviar (simulado)</Button>
           <Button type="button" variant="outline" disabled={guardando} onClick={() => guardar(false)}>Guardar borrador</Button>
           {esBorradorGuardado && (
-            <BotonConfirmar pregunta="¿Borrar este borrador?" si="Sí, borrar" onConfirmar={async () => { if (await ejecutar((d) => borrarComunicacion(d, usuario.id, m.id), "Borrador descartado")) onCerrar(); }}>
+            <BotonConfirmar pregunta="¿Borrar este borrador?" si="Sí, borrar" onConfirmar={async () => { if (await ejecutar((d) => borrarComunicacion(d, usuario.id, m.id), "Borrador descartado")) cerrar(); }}>
               Borrar borrador
             </BotonConfirmar>
           )}

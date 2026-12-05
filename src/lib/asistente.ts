@@ -26,7 +26,7 @@ export const GUIAS: Guia[] = [
   {
     id: "permiso",
     pregunta: "Pedir un permiso",
-    claves: ["permiso", "asunto", "libre", "ausen", "medico", "cita"],
+    claves: ["permiso", "asunto", "libre", "ausen", "medico", "cita", "enferm", "baja"],
     pasos: ["Abre una solicitud de permiso.", "Indica fechas y motivo.", "Adjunta un justificante si lo tienes y envía."],
     recomendacion: "«Justificante», si tienes que explicar una ausencia.",
     acciones: [
@@ -92,7 +92,9 @@ export function interpretar(texto: string): Interpretacion | null {
   if (!t) return null;
   const buscar = t.match(/^(?:busca[r]?|encuentra|encontrar|donde esta)\s*(?:el |la |un |mi |mis )?(?:documentos?)?\s*(?:de |del )?(.*)$/);
   if (buscar) return { tipo: "documentos", consulta: buscar[1].replace(/[?¿]/g, "").trim() };
-  if (/falta|incomplet|pendiente|borrador/.test(t)) return { tipo: "incompletas" };
+  // Consultar horas no es lo mismo que haber fichado mal.
+  if (/(ver|consultar|cuantas|resumen)\b.*\bhoras/.test(t)) return { tipo: "justificante" };
+  if (/falta|incomplet|pendiente|borrador/.test(t) && !/fich|entrada|salida/.test(t)) return { tipo: "incompletas" };
   if (t.includes("documento")) return { tipo: "documentos", consulta: "" };
   const guia = GUIAS.find((g) => g.claves.some((c) => new RegExp(`\\b${c}`).test(t)));
   return guia ? { tipo: guia.id } : null;

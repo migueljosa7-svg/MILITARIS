@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { FileCheck2, PencilLine, Trash2, TriangleAlert } from "lucide-react";
+import { FileCheck2, FilterX, PencilLine, Trash2, TriangleAlert } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +95,12 @@ function Historial() {
       (!soloIncidencias || j.corregida || (estadoDe(j) !== "finalizada" && j.fecha < aISODia(ahora))),
   );
 
+  const quitarFiltros = () => {
+    setFiltro("semana");
+    setSoloIncidencias(false);
+    setLimite(10);
+  };
+
   return (
     <Tarjeta titulo="Historial">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -116,8 +122,13 @@ function Historial() {
           </>
         )}
       </div>
+      {(filtro !== "semana" || soloIncidencias) && (
+        <Button variant="ghost" onClick={quitarFiltros}><FilterX aria-hidden /> Quitar filtros</Button>
+      )}
       {lista.length === 0 ? (
-        <Vacio texto="No hay fichajes con este filtro." />
+        <Vacio texto="No hay fichajes con este filtro.">
+          {filtro !== "todo" && <Button variant="outline" onClick={() => { setFiltro("todo"); setSoloIncidencias(false); }}>Ver todo el historial</Button>}
+        </Vacio>
       ) : (
         <ul className="divide-y" data-testid="historial">
           {lista.slice(0, limite).map((j) => {

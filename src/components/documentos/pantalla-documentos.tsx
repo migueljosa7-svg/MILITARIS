@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, FileCheck2, FileImage, FileText, FileType2, LayoutTemplate, Receipt, Search } from "lucide-react";
+import { ClipboardList, FileCheck2, FilterX, FileImage, FileText, FileType2, LayoutTemplate, Receipt, Search } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,10 +86,11 @@ export function PantallaDocumentos() {
             <NativeSelectOption value="todos">Todos los tipos</NativeSelectOption>
             {Object.entries(TIPOS_DOCUMENTO).map(([id, t]) => <NativeSelectOption key={id} value={id}>{t}</NativeSelectOption>)}
           </NativeSelect>
+          {(busqueda !== "" || tipo !== "todos") && (
+            <Button variant="outline" onClick={() => { setBusqueda(""); setTipo("todos"); }}><FilterX aria-hidden /> Quitar filtros</Button>
+          )}
           {lista.length === 0 ? (
-            <Vacio texto={propios.length ? "Nada coincide con la búsqueda." : "Aún no tienes documentos."}>
-              {propios.length > 0 && <Button variant="outline" onClick={() => { setBusqueda(""); setTipo("todos"); }}>Quitar filtros</Button>}
-            </Vacio>
+            <Vacio texto={propios.length ? "Nada coincide con la búsqueda." : "Aún no tienes documentos. Haz una foto con el primer botón."} />
           ) : (
             <ul className="grid gap-2" data-testid="documentos">
               {lista.map((d) => {

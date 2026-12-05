@@ -46,7 +46,7 @@ export function PantallaGestiones() {
         opciones={[
           { id: "bandeja", texto: "Mis pendientes", contador: mios.filter(esPendiente).length },
           { id: "solicitudes", texto: "Permisos y solicitudes" },
-          { id: "comisiones", texto: "Viajes y dietas" },
+          { id: "comisiones", texto: "Comisiones y dietas" },
           { id: "calendario", texto: "Calendario" },
         ]}
       />

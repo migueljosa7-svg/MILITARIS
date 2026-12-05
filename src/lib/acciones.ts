@@ -23,7 +23,7 @@ import type {
 import { auditoria, auth } from "./adapters";
 import { ESTADOS_TRAMITE, MARCAS, TIPOS_SOLICITUD } from "@/data/catalogos";
 import { buscarUsuario, nombreCompleto, nombreDe } from "@/data/usuarios";
-import { aISODia, combinar, formatoDia, formatoDuracion, formatoHora, formatoRango } from "./fechas";
+import { aISODia, combinar, desdeISODia, formatoDia, formatoDuracion, formatoHora, formatoRango, sumarDias } from "./fechas";
 import { estadoDe, jornadaActual, minutosDe, minutosEntre, rangoPeriodo, TRANSICIONES } from "./fichaje";
 import { nuevoId } from "./ids";
 import { validarComision, validarSolicitud } from "./validacion";
@@ -94,11 +94,36 @@ export function fichar(datos: Datos, usuario: UsuarioDemo, tipo: TipoMarca) {
   return { ops, jornada, marca, resumen };
 }
 
+/** Margen para arrepentirse de un fichaje pulsado sin querer. */
+export const MINUTOS_PARA_DESHACER = 5;
+
+export function sePuedeDeshacer(j: Jornada | undefined, ahora: Date): boolean {
+  const ultima = j?.marcas.at(-1);
+  return !!ultima && !j!.corregida && ahora.getTime() - new Date(ultima.hora).getTime() < MINUTOS_PARA_DESHACER * 60_000;
+}
+
+export function deshacerFichaje(datos: Datos, userId: string, jornadaId: string, hora: string): Operacion[] {
+  const j = datos.jornadas.find((x) => x.id === jornadaId && x.userId === userId);
+  const ultima = j?.marcas.at(-1);
+  if (!j || !ultima || ultima.hora !== hora || !sePuedeDeshacer(j, new Date())) {
+    throw new Error("Ya no se puede deshacer. Si la hora está mal, usa «Corregir fichaje».");
+  }
+  return [
+    j.marcas.length === 1
+      ? { accion: "borrar", coleccion: "jornadas", id: j.id }
+      : { accion: "guardar", coleccion: "jornadas", item: { ...j, marcas: j.marcas.slice(0, -1) } },
+    // El aviso de «salida registrada» deja de tener sentido.
+    ...(ultima.tipo === "salida" ? borrarBandejaDe(datos, j.id) : []),
+    ...auditoria.registrar(userId, `Fichaje deshecho: ${MARCAS[ultima.tipo]}`, `${formatoDia(j.fecha)} a las ${formatoHora(ultima.hora)}`),
+  ];
+}
+
 /* ───────── Ubicación ───────── */
 
 export function adjuntarUbicacion(datos: Datos, jornadaId: string, hora: string, ubicacion: Ubicacion): Operacion[] {
   const jornada = datos.jornadas.find((j) => j.id === jornadaId);
-  if (!jornada?.marcas.some((m) => m.hora === hora)) throw new Error("Ese fichaje ya no existe, así que no se guarda la ubicación.");
+  // Si el fichaje se ha deshecho mientras se buscaba la ubicación, no hay nada que guardar.
+  if (!jornada?.marcas.some((m) => m.hora === hora)) return [];
   return [
     { accion: "guardar", coleccion: "jornadas", item: { ...jornada, marcas: jornada.marcas.map((m) => (m.hora === hora ? { ...m, ubicacion } : m)) } },
     ...auditoria.registrar(jornada.userId, "Ubicación añadida a un fichaje", formatoDia(jornada.fecha)),
@@ -135,7 +160,8 @@ export function borrarUbicaciones(datos: Datos, userId: string, jornadaId?: stri
 function aplicarCorreccion(datos: Datos, userId: string, c: CorreccionFichaje): Operacion[] {
   const previas = datos.jornadas.filter((j) => j.userId === userId && j.fecha === c.fecha);
   const entrada = new Date(combinar(c.fecha, c.entrada));
-  const salida = new Date(combinar(c.fecha, c.salida));
+  const diaSalida = c.salidaDiaSiguiente ? aISODia(sumarDias(desdeISODia(c.fecha), 1)) : c.fecha;
+  const salida = new Date(combinar(diaSalida, c.salida));
   const marcas: Marca[] = [{ tipo: "entrada", hora: entrada.toISOString() }];
   if (c.pausaMinutos > 0) {
     const inicio = new Date((entrada.getTime() + salida.getTime() - c.pausaMinutos * 60_000) / 2);
@@ -384,13 +410,13 @@ export function borrarBorrador(datos: Datos, userId: string, clase: ClaseTramite
 export function vincularDocumento(datos: Datos, comisionId: string, documentoId: string): Operacion[] {
   const c = datos.comisiones.find((x) => x.id === comisionId);
   const doc = datos.documentos.find((d) => d.id === documentoId);
-  if (!c || !doc) throw new Error("No se ha encontrado el viaje o el documento.");
-  if (c.estado === "aprobada" || c.estado === "rechazada") throw new Error("Ese viaje ya está resuelto. Elige otro o crea uno nuevo.");
-  if (c.adjuntos.includes(documentoId)) throw new Error("Ese documento ya estaba en este viaje.");
+  if (!c || !doc) throw new Error("No se ha encontrado la comisión o el documento.");
+  if (c.estado === "aprobada" || c.estado === "rechazada") throw new Error("Esa comisión ya está resuelta. Elige otra o crea una nueva.");
+  if (c.adjuntos.includes(documentoId)) throw new Error("Ese documento ya estaba en esta comisión.");
   return [
     { accion: "guardar", coleccion: "comisiones", item: { ...c, adjuntos: [...c.adjuntos, documentoId], actualizadaEn: new Date().toISOString() } },
     ...(doc.tipo === "comision" ? [] : [{ accion: "guardar", coleccion: "documentos", item: { ...doc, tipo: "comision" } } as Operacion]),
-    ...auditoria.registrar(c.userId, "Justificante añadido a un viaje", `${doc.nombre} · ${tituloDe("comision", c)}`),
+    ...auditoria.registrar(c.userId, "Justificante añadido a una comisión", `${doc.nombre} · ${tituloDe("comision", c)}`),
   ];
 }
 
@@ -533,8 +559,12 @@ export function completarEvento(datos: Datos, id: string, completado: boolean): 
 
 /* ───────── Consultas ───────── */
 
+/** Depende de la persona: revisar, completar o recordar algo. */
 export const esPendiente = (b: ElementoBandeja) =>
-  !b.hecho && b.categoria !== "notificacion" && b.categoria !== "documento";
+  !b.hecho && (b.categoria === "pendiente" || b.categoria === "tarea" || b.categoria === "recordatorio");
+
+/** Ya enviado: no hay nada que hacer salvo esperar. */
+export const esEnEspera = (b: ElementoBandeja) => !b.hecho && b.categoria === "solicitud";
 
 export function bandejaDe(datos: Datos, userId: string): ElementoBandeja[] {
   return datos.bandeja.filter((b) => b.userId === userId).sort((a, b) => b.fecha.localeCompare(a.fecha));

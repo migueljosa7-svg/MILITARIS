@@ -1,8 +1,8 @@
 import type { EstadoJornada, Jornada, TipoMarca } from "@/types";
 import { aISODia, inicioSemana, sumarDias } from "./fechas";
 
-/** Una jornada abierta más de este tiempo se considera olvidada y deja de sumar horas. */
-const MAX_JORNADA_ABIERTA_MS = 20 * 3_600_000;
+/** Una jornada abierta más de este tiempo se considera olvidada (deja margen a una guardia de 24 h). */
+const MAX_JORNADA_ABIERTA_MS = 26 * 3_600_000;
 
 export function estadoDe(j: Jornada | undefined): EstadoJornada {
   const ultima = j?.marcas[j.marcas.length - 1];

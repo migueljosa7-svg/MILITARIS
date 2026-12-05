@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -111,6 +111,13 @@ export function Modal({
   children: ReactNode;
 }) {
   const [preguntar, setPreguntar] = useState(false);
+  // Recargar o cerrar la pestaña con cambios: el navegador pide confirmación.
+  useEffect(() => {
+    if (!sinGuardar) return;
+    const avisarAntes = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", avisarAntes);
+    return () => window.removeEventListener("beforeunload", avisarAntes);
+  }, [sinGuardar]);
   const cerrar = () => (sinGuardar ? setPreguntar(true) : onCerrar());
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && cerrar()}>
@@ -149,7 +156,7 @@ export function Modal({
   );
 }
 
-function Pregunta({ titulo, detalle, onCerrar, children }: { titulo: string; detalle?: string; onCerrar: () => void; children: ReactNode }) {
+export function Pregunta({ titulo, detalle, onCerrar, children }: { titulo: string; detalle?: string; onCerrar: () => void; children: ReactNode }) {
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent {...(detalle ? {} : { "aria-describedby": undefined })} data-testid="pregunta">

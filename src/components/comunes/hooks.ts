@@ -1,8 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { almacenPWA } from "@/lib/pwa";
+
+/**
+ * Si un formulario con cambios desaparece sin que la persona lo cierre
+ * (botón «atrás» del móvil, un enlace…), se guarda como borrador.
+ * Devuelve la función para indicar que el cierre es voluntario.
+ */
+export function useRescate(sinGuardar: boolean, rescatar: () => void) {
+  const estado = useRef({ sinGuardar, rescatar, voluntario: false });
+  useEffect(() => {
+    estado.current.sinGuardar = sinGuardar;
+    estado.current.rescatar = rescatar;
+  });
+  useEffect(() => {
+    const e = estado.current;
+    return () => {
+      if (e.sinGuardar && !e.voluntario) e.rescatar();
+    };
+  }, []);
+  return useCallback((voluntario = true) => {
+    estado.current.voluntario = voluntario;
+  }, []);
+}
 
 /** Reloj que se actualiza cada cierto tiempo y al volver a la aplicación. */
 export function useAhora(intervaloMs = 15_000) {

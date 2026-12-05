@@ -9,13 +9,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Campo, conError, Modal } from "@/components/comunes/basicos";
 import { CabeceraPaso, Opciones } from "@/components/comunes/pasos";
 import { SelectorAdjuntos } from "@/components/comunes/adjuntos";
+import { CasillaNoche } from "@/components/fichaje/casilla-noche";
+import { useRescate } from "@/components/comunes/hooks";
 import { UbicacionSolicitud } from "@/components/fichaje/ubicacion";
 import { TIPOS_SOLICITUD } from "@/data/catalogos";
 import { sugerencia } from "@/data/plantillas";
 import { nombreDe } from "@/data/usuarios";
 import { guardarTramite } from "@/lib/acciones";
 import { aISODia, formatoRango, sumarDias } from "@/lib/fechas";
-import { enviado, GUARDADO_PARA_LUEGO } from "@/lib/mensajes";
+import { enviado, GUARDADO_PARA_LUEGO, RESCATADO } from "@/lib/mensajes";
 import { NOMBRES_CAMPOS, validarSolicitud } from "@/lib/validacion";
 import type { ErroresCampos, Solicitud, TipoSolicitud } from "@/types";
 
@@ -79,6 +81,14 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
     setPaso(2);
   }
 
+  const cierreVoluntario = useRescate(sinGuardar, () => {
+    void ejecutar((d) => guardarTramite(d, usuario, "solicitud", s, false), RESCATADO);
+  });
+  const cerrar = () => {
+    cierreVoluntario();
+    onCerrar();
+  };
+
   async function guardar(enviar: boolean): Promise<boolean> {
     if (enviar) {
       setComprobar({ 1: true, 2: true });
@@ -90,6 +100,7 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
       }
     }
     setGuardando(true);
+    cierreVoluntario();
     // La corrección conserva sus fechas sincronizadas con el día corregido.
     const final = s.correccion ? { ...s, fechaInicio: s.correccion.fecha, fechaFin: s.correccion.fecha } : s;
     const ok = await ejecutar(
@@ -98,13 +109,14 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
     );
     setGuardando(false);
     if (ok) onCerrar();
+    else cierreVoluntario(false);
     return ok;
   }
 
   const destinatario = s.responsableId ? nombreDe(s.responsableId) : null;
 
   return (
-    <Modal titulo={existe ? "Terminar tu solicitud" : "Nueva solicitud"} onCerrar={onCerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
+    <Modal titulo={existe ? "Terminar tu solicitud" : "Nueva solicitud"} onCerrar={cerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
       <form
         noValidate
         className="grid grid-cols-[minmax(0,1fr)] gap-5"
@@ -174,6 +186,7 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
                     </Campo>
                   );
                 })}
+                <CasillaNoche valor={s.correccion} onCambiar={(salidaDiaSiguiente) => cambiar({ correccion: { ...s.correccion!, salidaDiaSiguiente } })} />
               </div>
             )}
             <Campo

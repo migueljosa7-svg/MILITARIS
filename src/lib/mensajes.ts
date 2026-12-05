@@ -11,7 +11,7 @@ const VER_PENDIENTES = { texto: "Ver mis pendientes", href: "/gestiones?tab=band
 
 export function enviado(clase: ClaseTramite, tieneResponsable: boolean): Mensaje {
   return {
-    titulo: clase === "solicitud" ? "Solicitud enviada" : "Viaje enviado",
+    titulo: clase === "solicitud" ? "Solicitud enviada" : "Comisión enviada",
     detalle: `Ya aparece en tu Bandeja y en tu Calendario. ${tieneResponsable ? "Te avisaremos cuando respondan." : "Puedes simular la respuesta al abrirla."}`,
     accion: { texto: "Ver calendario", href: "/gestiones?tab=calendario" },
   };
@@ -20,6 +20,12 @@ export function enviado(clase: ClaseTramite, tieneResponsable: boolean): Mensaje
 export const GUARDADO_PARA_LUEGO: Mensaje = {
   titulo: "Guardado para luego",
   detalle: "No se ha enviado. Lo tienes en «Mis pendientes» para terminarlo.",
+  accion: VER_PENDIENTES,
+};
+
+export const RESCATADO: Mensaje = {
+  titulo: "He guardado lo que estabas escribiendo",
+  detalle: "No se ha enviado. Lo tienes en «Mis pendientes».",
   accion: VER_PENDIENTES,
 };
 

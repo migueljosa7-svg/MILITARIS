@@ -11,11 +11,12 @@ import { Campo, conError, Modal } from "@/components/comunes/basicos";
 import { CampoImporte } from "@/components/comunes/importe";
 import { CabeceraPaso, Opciones } from "@/components/comunes/pasos";
 import { SelectorAdjuntos } from "@/components/comunes/adjuntos";
+import { useRescate } from "@/components/comunes/hooks";
 import { TRANSPORTES } from "@/data/catalogos";
 import { nombreCompleto, nombreDe } from "@/data/usuarios";
 import { guardarTramite } from "@/lib/acciones";
 import { aISODia, formatoRango, sumarDias } from "@/lib/fechas";
-import { enviado, GUARDADO_PARA_LUEGO } from "@/lib/mensajes";
+import { enviado, GUARDADO_PARA_LUEGO, RESCATADO } from "@/lib/mensajes";
 import { NOMBRES_CAMPOS, validarComision } from "@/lib/validacion";
 import type { Comision, ErroresCampos, Transporte } from "@/types";
 import { DesgloseComision } from "./resumen-tramite";
@@ -67,6 +68,14 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
     setPaso((paso + 1) as Paso);
   }
 
+  const cierreVoluntario = useRescate(sinGuardar, () => {
+    void ejecutar((d) => guardarTramite(d, usuario, "comision", c, false), RESCATADO);
+  });
+  const cerrar = () => {
+    cierreVoluntario();
+    onCerrar();
+  };
+
   async function guardar(enviar: boolean): Promise<boolean> {
     if (enviar) {
       setComprobado(3);
@@ -78,14 +87,16 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
       }
     }
     setGuardando(true);
+    cierreVoluntario();
     const ok = await ejecutar((d) => guardarTramite(d, usuario, "comision", c, enviar), enviar ? enviado("comision", !!c.responsableId) : GUARDADO_PARA_LUEGO);
     setGuardando(false);
     if (ok) onCerrar();
+    else cierreVoluntario(false);
     return ok;
   }
 
   return (
-    <Modal titulo={existe ? "Terminar tu viaje" : "Preparar un viaje y dietas"} onCerrar={onCerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
+    <Modal titulo={existe ? "Terminar tu comisión" : "Nueva comisión y dietas"} onCerrar={cerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
       <form noValidate className="grid grid-cols-[minmax(0,1fr)] gap-5" onSubmit={(e: FormEvent) => { e.preventDefault(); if (paso < 3) continuar(); else void guardar(true); }}>
         <CabeceraPaso paso={paso} total={3} titulo={TITULOS[paso]} />
         {enPantalla.length > 0 && (
@@ -97,7 +108,7 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
         {paso === 1 && (
           <>
             <p className="rounded-xl bg-accent p-3">
-              Viajas como <strong>{usuario.empleo} {nombreCompleto(usuario)}</strong>. Tus datos ya van incluidos.
+              Vas como <strong>{usuario.empleo} {nombreCompleto(usuario)}</strong>. Tus datos ya van incluidos.
             </p>
             {!existe && (
               <Button type="button" variant="secondary" onClick={rellenarEjemplo}><Sparkles aria-hidden /> Rellenar un ejemplo</Button>
@@ -166,7 +177,7 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
           {paso < 3 ? (
             <Button key="continuar" type="submit" size="lg">Continuar <ArrowRight aria-hidden /></Button>
           ) : (
-            <Button key="enviar" type="submit" size="lg" disabled={guardando}><Send aria-hidden /> Enviar viaje</Button>
+            <Button key="enviar" type="submit" size="lg" disabled={guardando}><Send aria-hidden /> Enviar comisión</Button>
           )}
           <Button type="button" variant="outline" disabled={guardando} onClick={() => guardar(false)}>Guardar para luego</Button>
           {paso > 1 && <Button type="button" variant="ghost" onClick={() => setPaso((paso - 1) as Paso)}><ArrowLeft aria-hidden /> Paso anterior</Button>}

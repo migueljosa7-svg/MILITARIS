@@ -103,7 +103,7 @@ export const ESQUEMAS: Record<Coleccion, Regla> = {
     titulo: texto(300),
     motivo: texto(2000),
     ubicacion: opcional(ubicacion),
-    correccion: opcional(forma({ fecha: diaOVacio, entrada: hora, salida: hora, pausaMinutos: numero })),
+    correccion: opcional(forma({ fecha: diaOVacio, entrada: hora, salida: hora, pausaMinutos: numero, salidaDiaSiguiente: opcional(logico) })),
   }),
   comisiones: forma({
     ...tramite,

@@ -4,7 +4,7 @@ import { buscarUsuario } from "@/data/usuarios";
 import { esObjeto, ESQUEMAS, lista } from "./security/esquemas";
 import { sanear } from "./security/sanitizar";
 
-export const TAMANO_MAXIMO_COPIA = 80 * 1024 * 1024;
+export const TAMANO_MAXIMO_COPIA = 300 * 1024 * 1024;
 
 export function validarCopia(contenido: string): Estado {
   if (contenido.length > TAMANO_MAXIMO_COPIA) throw new Error("Ese archivo es demasiado grande para ser una copia de MILITARIS.");
