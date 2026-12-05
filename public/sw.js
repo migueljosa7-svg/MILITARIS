@@ -38,23 +38,25 @@ self.addEventListener("activate", (evento) => {
   );
 });
 
-/** Red primero, pero si tarda más de 3 s se muestra la copia guardada (y la red la actualiza por detrás). */
+/**
+ * Red primero; si no llega en 3 s, la copia guardada.
+ * La copia NO se actualiza aquí: solo al instalar una versión, junto con todos sus archivos.
+ * Sustituirla en caliente dejaría sin conexión una página nueva sin su código.
+ */
 async function redPrimero(evento, ruta) {
   const cache = await caches.open(VERSION);
   const guardada = await cache.match(ruta);
-  const red = fetch(evento.request).then(async (respuesta) => {
-    if (respuesta.ok) await cache.put(ruta, respuesta.clone());
-    return respuesta;
-  });
-  evento.waitUntil(red.catch(() => {}));
-  try {
-    if (!guardada) return await red;
-    return await Promise.race([red, new Promise((resolve) => setTimeout(() => resolve(guardada), 3000))]);
-  } catch (error) {
-    const reserva = guardada ?? (await cache.match("/"));
-    if (reserva) return reserva;
-    throw error;
+  const red = fetch(evento.request);
+  if (!guardada) {
+    return red.catch(async (error) => {
+      const reserva = await cache.match("/");
+      if (reserva) return reserva;
+      throw error;
+    });
   }
+  evento.waitUntil(red.catch(() => {}));
+  const espera = new Promise((resolve) => setTimeout(() => resolve(guardada), 3000));
+  return Promise.race([red, espera]).catch(() => guardada);
 }
 
 async function cachePrimero(peticion) {
