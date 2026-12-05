@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Pestanas, Titulo } from "@/components/comunes/basicos";
 import { useParametros } from "@/components/comunes/hooks";
 import { bandejaDe, esPendiente } from "@/lib/acciones";
+import { auth } from "@/lib/adapters";
 import { Bandeja } from "./bandeja";
 import { Calendario } from "./calendario";
 import { PanelResponsable } from "./panel-responsable";
@@ -21,7 +22,7 @@ export function PantallaGestiones() {
   const activa: Seccion = IDS.includes(pedida) ? pedida : "bandeja";
   const mios = bandejaDe(datos, usuario.id);
   const porRevisar = mios.filter((b) => b.categoria === "pendiente" && !b.hecho).length;
-  const esMando = usuario.rol === "mando";
+  const esMando = auth.puede(usuario, "panel.ver");
   const ir = (tab: Seccion) => fijar({ tab }, { limpiar: true });
   const botonPanel = (
     <Button

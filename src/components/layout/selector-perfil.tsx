@@ -4,7 +4,8 @@ import { Check, ChevronRight } from "lucide-react";
 import { useApp } from "@/components/store/app-store";
 import { Modal } from "@/components/comunes/basicos";
 import { ROLES } from "@/data/catalogos";
-import { nombreCompleto, USUARIOS } from "@/data/usuarios";
+import { nombreCompleto } from "@/data/usuarios";
+import { auth } from "@/lib/adapters";
 import { cn } from "@/lib/utils";
 
 export function iniciales(nombre: string, apellidos: string) {
@@ -12,10 +13,10 @@ export function iniciales(nombre: string, apellidos: string) {
 }
 
 export function ListaPerfiles({ onElegido }: { onElegido?: () => void }) {
-  const { ajustes, cambiarAjustes, avisar } = useApp();
+  const { ajustes, iniciarSesion, avisar } = useApp();
   return (
     <ul className="grid gap-2">
-      {USUARIOS.map((u) => {
+      {auth.listarUsuarios().map((u) => {
         const activo = u.id === ajustes.usuarioActivoId;
         return (
           <li key={u.id}>
@@ -28,7 +29,7 @@ export function ListaPerfiles({ onElegido }: { onElegido?: () => void }) {
                 activo && "border-2 border-primary",
               )}
               onClick={() => {
-                cambiarAjustes({ usuarioActivoId: u.id });
+                void iniciarSesion(u.id);
                 if (!activo) avisar(`Perfil demo activo: ${nombreCompleto(u)}`);
                 onElegido?.();
               }}

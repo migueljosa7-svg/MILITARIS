@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, CheckCircle2, ShieldCheck, WifiOff, X } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Info, ShieldCheck, WifiOff, X } from "lucide-react";
 import { useApp } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { bandejaDe } from "@/lib/acciones";
@@ -103,6 +103,17 @@ function Cabecera() {
   );
 }
 
+const AVISO_DEMO = "Modo Demostración — Datos ficticios locales (no introducir información oficial ni real)";
+
+function AvisoDemo() {
+  return (
+    <p className="flex items-center justify-center gap-2 border-b bg-aviso-fondo px-3 py-1.5 text-center text-xs font-semibold text-aviso" data-testid="aviso-demo">
+      <Info className="size-4 shrink-0" aria-hidden />
+      {AVISO_DEMO}
+    </p>
+  );
+}
+
 function Bienvenida() {
   return (
     <main className="mx-auto grid min-h-dvh max-w-md content-center gap-5 p-5">
@@ -112,8 +123,7 @@ function Bienvenida() {
         <p className="text-muted-foreground">Tus gestiones, en pocos pasos.</p>
       </div>
       <p className="rounded-xl bg-aviso-fondo p-3 text-sm text-aviso">
-        <strong>Entorno de demostración.</strong> Todos los datos son ficticios, no hay conexión con sistemas
-        oficiales y no se usa tu ubicación. No escribas información real.
+        <strong>{AVISO_DEMO}.</strong> No hay conexión con sistemas oficiales y no se usa tu ubicación.
       </p>
       <h2 className="text-lg font-semibold">¿Con qué perfil quieres entrar?</h2>
       <ListaPerfiles />
@@ -147,6 +157,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     contenido = (
       <>
         <Cabecera />
+        <AvisoDemo />
         <div className="mx-auto flex w-full max-w-6xl gap-6">
           <MenuLateral />
           <main className="min-w-0 flex-1 space-y-4 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">

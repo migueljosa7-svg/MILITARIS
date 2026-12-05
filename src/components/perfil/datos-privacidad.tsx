@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { BotonConfirmar, Modal, Tarjeta } from "@/components/comunes/basicos";
 import { descargar } from "@/lib/archivos";
-import { validarCopia } from "@/lib/copia";
+import { almacen } from "@/lib/adapters";
+import { TAMANO_MAXIMO_COPIA } from "@/lib/copia";
 import { aISODia } from "@/lib/fechas";
-
-const MAXIMO_COPIA = 60 * 1024 * 1024;
 
 export function DatosPrivacidad() {
   const { ajustes, cambiarAjustes, restablecer, exportar, importar, avisar, modo } = useSesion();
@@ -20,9 +19,9 @@ export function DatosPrivacidad() {
   async function elegir(archivo: File | undefined) {
     if (!archivo) return;
     try {
-      if (archivo.size > MAXIMO_COPIA) throw new Error("El archivo es demasiado grande para la demo.");
+      if (archivo.size > TAMANO_MAXIMO_COPIA) throw new Error("El archivo es demasiado grande para la demo.");
       const texto = await archivo.text();
-      validarCopia(texto);
+      almacen.comprobarCopia(texto);
       setCopia({ nombre: archivo.name, texto });
     } catch (error) {
       avisar(error instanceof Error ? error.message : "No se pudo leer la copia.", "error");

@@ -1,6 +1,5 @@
-export const TAMANO_MAXIMO = 4 * 1024 * 1024;
-
-const MIMES_PERMITIDOS = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain"];
+import { MIMES_PERMITIDOS, revisarContenido, TAMANO_MAXIMO, TAMANO_MAXIMO_ORIGINAL } from "./security/contenido";
+import { nombreSeguro } from "./security/sanitizar";
 
 export function textoADataUrl(texto: string): string {
   const bytes = new TextEncoder().encode(texto);
@@ -33,7 +32,7 @@ export function dataUrlABlob(dataUrl: string, mime: string): Blob {
 }
 
 export function descargarDocumento(doc: { nombre: string; mime: string; dataUrl: string }) {
-  descargar(doc.nombre, dataUrlABlob(doc.dataUrl, doc.mime));
+  descargar(nombreSeguro(doc.nombre, doc.mime), dataUrlABlob(doc.dataUrl, doc.mime));
 }
 
 export function formatoTamano(bytes: number): string {
@@ -51,24 +50,31 @@ function leerComoDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/** Reduce las fotos grandes del móvil para que quepan en el navegador. */
-async function reducirImagen(archivo: File): Promise<Blob> {
-  try {
-    const mapa = await createImageBitmap(archivo);
-    const escala = Math.min(1, 1600 / Math.max(mapa.width, mapa.height));
-    const lienzo = document.createElement("canvas");
-    lienzo.width = Math.round(mapa.width * escala);
-    lienzo.height = Math.round(mapa.height * escala);
-    const ctx = lienzo.getContext("2d");
-    if (!ctx) return archivo;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
-    ctx.drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
-    mapa.close();
-    return await new Promise((resolve) => lienzo.toBlob((b) => resolve(b ?? archivo), "image/jpeg", 0.82));
-  } catch {
-    return archivo;
-  }
+/**
+ * Vuelve a dibujar la foto: la reduce y elimina TODOS sus metadatos (EXIF, incluida la posición GPS).
+ * Si no se puede procesar, se rechaza: nunca se guarda la original.
+ */
+export async function limpiarImagen(original: Blob): Promise<Blob> {
+  const NO_SE_PUEDE = new Error("No se ha podido procesar la imagen. Prueba con otra foto.");
+  const mapa = await createImageBitmap(original).catch(() => null);
+  if (!mapa) throw NO_SE_PUEDE;
+  const escala = Math.min(1, 1600 / Math.max(mapa.width, mapa.height));
+  const lienzo = document.createElement("canvas");
+  lienzo.width = Math.max(1, Math.round(mapa.width * escala));
+  lienzo.height = Math.max(1, Math.round(mapa.height * escala));
+  const ctx = lienzo.getContext("2d");
+  if (!ctx) throw NO_SE_PUEDE;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+  ctx.drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
+  mapa.close();
+  const salida = await new Promise<Blob | null>((resolve) => lienzo.toBlob(resolve, "image/jpeg", 0.85));
+  if (!salida) throw NO_SE_PUEDE;
+  return salida;
+}
+
+export async function blobADataUrl(blob: Blob, mime: string): Promise<string> {
+  return (await leerComoDataUrl(blob)).replace(/^data:[^,]*;base64,/, `data:${mime};base64,`);
 }
 
 export interface ArchivoLeido {
@@ -79,22 +85,22 @@ export interface ArchivoLeido {
 }
 
 export async function leerArchivo(archivo: File): Promise<ArchivoLeido> {
-  const mime = archivo.type || (archivo.name.toLowerCase().endsWith(".txt") ? "text/plain" : "");
+  let mime = archivo.type || (archivo.name.toLowerCase().endsWith(".txt") ? "text/plain" : "");
   if (!MIMES_PERMITIDOS.includes(mime)) {
     throw new Error("Formato no admitido. Usa una foto (JPG, PNG, WEBP), un PDF o un texto.");
   }
+  if (archivo.size > TAMANO_MAXIMO_ORIGINAL) throw new Error("El archivo es demasiado grande.");
+  const fallo = revisarContenido(new Uint8Array(await archivo.arrayBuffer()), mime);
+  if (fallo) throw new Error(fallo);
   let blob: Blob = archivo;
-  let nombre = archivo.name || "foto.jpg";
-  if (mime.startsWith("image/") && mime !== "image/gif" && archivo.size > 600 * 1024) {
-    blob = await reducirImagen(archivo);
-    if (blob !== archivo) nombre = nombre.replace(/\.\w+$/, "") + ".jpg";
+  if (mime.startsWith("image/")) {
+    blob = await limpiarImagen(archivo);
+    mime = "image/jpeg";
   }
   if (blob.size > TAMANO_MAXIMO) {
     throw new Error(`El archivo ocupa ${formatoTamano(blob.size)}. El máximo en la demo es 4 MB.`);
   }
-  const tipo = blob.type || mime;
-  const dataUrl = (await leerComoDataUrl(blob)).replace(/^data:[^;,]*/, `data:${tipo}`);
-  return { nombre, mime: tipo, tamano: blob.size, dataUrl };
+  return { nombre: nombreSeguro(archivo.name || "foto", mime), mime, tamano: blob.size, dataUrl: await blobADataUrl(blob, mime) };
 }
 
 export function descargar(nombre: string, contenido: Blob) {

@@ -88,7 +88,7 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
           <Input {...conError("m-asunto", errores.asunto)} value={m.asunto} maxLength={120} onChange={(e) => setM({ ...m, asunto: e.target.value })} />
         </Campo>
         <Campo id="m-cuerpo" etiqueta="Mensaje" error={errores.cuerpo}>
-          <Textarea {...conError("m-cuerpo", errores.cuerpo)} className="min-h-32" value={m.cuerpo} onChange={(e) => setM({ ...m, cuerpo: e.target.value })} />
+          <Textarea {...conError("m-cuerpo", errores.cuerpo)} className="min-h-32" maxLength={10000} value={m.cuerpo} onChange={(e) => setM({ ...m, cuerpo: e.target.value })} />
         </Campo>
         <SelectorAdjuntos seleccion={m.adjuntos} onCambiar={(f) => setM((a) => ({ ...a, adjuntos: f(a.adjuntos) }))} />
         <div className="grid gap-2">

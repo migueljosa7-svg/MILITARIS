@@ -2,7 +2,10 @@
 import { openDB, type IDBPDatabase } from "idb";
 import type { Ajustes, Coleccion, Datos, Operacion } from "@/types";
 import { crearDatosIniciales } from "@/data/seedData";
+import { blobADataUrl, dataUrlABlob, dataUrlABytes, limpiarImagen } from "./archivos";
 import { validarCopia } from "./copia";
+import { tieneMetadatos } from "./security/contenido";
+import { nombreSeguro } from "./security/sanitizar";
 
 const NOMBRE_BD = "militaris-demo";
 const VERSION_BD = 1;
@@ -145,5 +148,13 @@ export function exportarJSON(estado: Estado): string {
 }
 
 export async function importarJSON(texto: string): Promise<void> {
-  await reemplazarEstado(validarCopia(texto));
+  const estado = validarCopia(texto);
+  estado.datos.documentos = await Promise.all(
+    estado.datos.documentos.map(async (doc) => {
+      if (!doc.mime.startsWith("image/") || !tieneMetadatos(dataUrlABytes(doc.dataUrl))) return doc;
+      const limpia = await limpiarImagen(dataUrlABlob(doc.dataUrl, doc.mime));
+      return { ...doc, mime: "image/jpeg", nombre: nombreSeguro(doc.nombre, "image/jpeg"), tamano: limpia.size, dataUrl: await blobADataUrl(limpia, "image/jpeg") };
+    }),
+  );
+  await reemplazarEstado(estado);
 }

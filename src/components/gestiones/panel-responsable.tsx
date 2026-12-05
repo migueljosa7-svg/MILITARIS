@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { EstadoBadge, Pestanas, Tarjeta, Vacio } from "@/components/comunes/basicos";
 import { useAhora } from "@/components/comunes/hooks";
 import { ESTADOS_JORNADA, ROLES, TIPOS_SOLICITUD } from "@/data/catalogos";
-import { nombreCompleto, nombreDe, USUARIOS } from "@/data/usuarios";
+import { nombreCompleto, nombreDe } from "@/data/usuarios";
+import { auditoria, auth } from "@/lib/adapters";
 import type { ClaseTramite } from "@/lib/acciones";
 import { descargar } from "@/lib/archivos";
 import { aISODia, formatoDuracion, formatoMomento } from "@/lib/fechas";
@@ -20,12 +21,12 @@ import { ResumenTramite } from "./resumen-tramite";
 type Vista = "revisar" | "personal" | "informes" | "auditoria";
 
 export function PanelResponsable() {
-  const { datos, usuario, cambiarAjustes, avisar } = useSesion();
+  const { datos, usuario, iniciarSesion, avisar } = useSesion();
   const ahora = useAhora(30_000);
   const [vista, setVista] = useState<Vista>("revisar");
   const [limite, setLimite] = useState(15);
 
-  if (usuario.rol !== "mando") {
+  if (!auth.puede(usuario, "panel.ver")) {
     return (
       <Tarjeta titulo="Panel de responsables">
         <div className="flex flex-col items-center gap-3 rounded-xl bg-secondary p-5 text-center">
@@ -34,7 +35,7 @@ export function PanelResponsable() {
           <Button
             size="lg"
             onClick={() => {
-              cambiarAjustes({ usuarioActivoId: "u-mando" });
+              void iniciarSesion("u-mando");
               avisar("Ahora usas el perfil de Mando (demo)");
             }}
           >
@@ -45,7 +46,7 @@ export function PanelResponsable() {
     );
   }
 
-  const equipo = USUARIOS.filter((u) => u.responsableId === usuario.id);
+  const equipo = auth.equipoDe(usuario.id);
   const ids = new Set(equipo.map((u) => u.id));
   const todos: { clase: ClaseTramite; t: Solicitud | Comision }[] = [
     ...datos.solicitudes.map((t) => ({ clase: "solicitud" as const, t })),
@@ -61,7 +62,7 @@ export function PanelResponsable() {
     mes: minutosEntre(datos.jornadas, u.id, mes.desde, mes.hasta, ahora),
     pendientes: pendientes.filter((x) => x.t.userId === u.id).length,
   }));
-  const auditoria = [...datos.auditoria].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const registros = auditoria.consultar(datos);
   const nombreTramite = (clase: ClaseTramite, t: Solicitud | Comision) =>
     clase === "solicitud" ? (t as Solicitud).titulo : `Comisión: ${(t as Comision).destino}`;
 
@@ -171,7 +172,7 @@ export function PanelResponsable() {
         <>
           <p className="text-sm text-muted-foreground">Registro de demostración. No es una auditoría segura: los datos locales pueden modificarse.</p>
           <ol className="divide-y" data-testid="auditoria">
-            {auditoria.slice(0, limite).map((a) => (
+            {registros.slice(0, limite).map((a) => (
               <li key={a.id} className="py-2">
                 <p className="font-medium">{a.accion}</p>
                 <p className="text-sm break-words text-muted-foreground">{a.detalle}</p>
@@ -179,7 +180,7 @@ export function PanelResponsable() {
               </li>
             ))}
           </ol>
-          {auditoria.length > limite && <Button variant="outline" onClick={() => setLimite(limite + 30)}>Ver más</Button>}
+          {registros.length > limite && <Button variant="outline" onClick={() => setLimite(limite + 30)}>Ver más</Button>}
         </>
       )}
     </Tarjeta>

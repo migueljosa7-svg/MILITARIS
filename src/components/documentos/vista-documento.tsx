@@ -10,7 +10,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { BotonConfirmar, Campo, Modal } from "@/components/comunes/basicos";
 import { TIPOS_DOCUMENTO } from "@/data/catalogos";
 import { borrarDocumento, guardarDocumento } from "@/lib/acciones";
-import { dataUrlABlob, dataUrlATexto, descargar, formatoTamano } from "@/lib/archivos";
+import { dataUrlABlob, dataUrlATexto, descargarDocumento, formatoTamano } from "@/lib/archivos";
 import { formatoMomento } from "@/lib/fechas";
 import type { Documento, TipoDocumento } from "@/types";
 
@@ -66,7 +66,7 @@ export function VistaDocumento({ doc, onCerrar }: { doc: Documento; onCerrar: ()
         <Button asChild><Link href={`/gestiones?tab=solicitudes&nueva=1&tipo=administrativa&doc=${doc.id}`}><Send aria-hidden /> En solicitud</Link></Button>
         <Button asChild><Link href={`/perfil?tab=comunicaciones&nueva=1&doc=${doc.id}`}><Mail aria-hidden /> En correo</Link></Button>
         <Button asChild variant="outline"><Link href={`/gestiones?tab=comisiones&nueva=1&doc=${doc.id}`}>En comisión</Link></Button>
-        <Button variant="outline" onClick={() => descargar(doc.nombre, dataUrlABlob(doc.dataUrl, doc.mime))}><Download aria-hidden /> Descargar</Button>
+        <Button variant="outline" onClick={() => descargarDocumento(doc)}><Download aria-hidden /> Descargar</Button>
       </div>
       <details className="rounded-xl border px-3 pb-1">
         <summary className="font-semibold">Clasificar y renombrar</summary>

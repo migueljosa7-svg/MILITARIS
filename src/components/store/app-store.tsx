@@ -2,16 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Ajustes, Datos, Operacion, UsuarioDemo } from "@/types";
-import { buscarUsuario } from "@/data/usuarios";
-import {
-  cargarEstado,
-  exportarJSON,
-  importarJSON,
-  persistir,
-  restablecerDemo,
-  type Estado,
-  type ModoAlmacen,
-} from "@/lib/db";
+import { almacen, auth } from "@/lib/adapters";
+import type { Estado, ModoAlmacen } from "@/lib/db";
 import { registrarServiceWorker } from "@/lib/pwa";
 import { nuevoId } from "@/lib/ids";
 import type { Mensaje } from "@/lib/mensajes";
@@ -37,6 +29,8 @@ interface Contexto {
    */
   ejecutar: (accion: (datos: Datos) => Operacion[], mensajeOk?: string | Mensaje) => Promise<boolean>;
   cambiarAjustes: (cambios: Partial<Ajustes>) => void;
+  iniciarSesion: (id: string) => Promise<void>;
+  cerrarSesion: () => Promise<void>;
   restablecer: () => Promise<void>;
   exportar: () => string;
   importar: (texto: string) => Promise<void>;
@@ -93,7 +87,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const recargar = useCallback(async () => {
     try {
-      const r = await cargarEstado();
+      const r = await almacen.cargar();
       fijar(r.estado);
       setModo(r.modo);
       setErrorCarga(false);
@@ -108,7 +102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     registrarServiceWorker();
     let vivo = true;
-    cargarEstado().then(
+    almacen.cargar().then(
       (r) => {
         if (!vivo) return;
         fijar(r.estado);
@@ -137,7 +131,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (ops: Operacion[], siguiente: Estado) => {
       fijar(siguiente);
       try {
-        await persistir(ops, siguiente);
+        await almacen.aplicar(ops, siguiente);
         canal.current?.postMessage("cambio");
         return true;
       } catch (error) {
@@ -154,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (accion, mensajeOk) => {
       let ops: Operacion[];
       try {
-        ops = accion(actual.current.datos);
+        ops = almacen.preparar(accion(actual.current.datos));
       } catch (error) {
         avisar(error instanceof Error ? error.message : "No se pudo completar la acción.", "error");
         return false;
@@ -175,7 +169,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const restablecer = useCallback(async () => {
     try {
-      await restablecerDemo(actual.current.ajustes.usuarioActivoId);
+      await almacen.restablecer(actual.current.ajustes.usuarioActivoId);
       await recargar();
       canal.current?.postMessage("cambio");
       avisar({ titulo: "Datos de demostración restablecidos", detalle: "Todo está como al principio." });
@@ -187,14 +181,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const importar = useCallback(
     async (texto: string) => {
-      await importarJSON(texto);
+      await almacen.importar(texto);
       await recargar();
       canal.current?.postMessage("cambio");
     },
     [recargar],
   );
 
-  const exportar = useCallback(() => exportarJSON(actual.current), []);
+  const exportar = useCallback(() => almacen.exportar(actual.current), []);
+
+  const iniciarSesion = useCallback(
+    async (id: string) => {
+      try {
+        const u = await auth.iniciarSesion(id);
+        cambiarAjustes({ usuarioActivoId: u.id });
+      } catch (error) {
+        avisar(error instanceof Error ? error.message : "No se pudo entrar.", "error");
+      }
+    },
+    [cambiarAjustes, avisar],
+  );
+
+  const cerrarSesion = useCallback(async () => {
+    await auth.cerrarSesion();
+    cambiarAjustes({ usuarioActivoId: null });
+  }, [cambiarAjustes]);
 
   const valor = useMemo<Contexto>(
     () => ({
@@ -202,18 +213,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       errorCarga,
       datos: estado.datos,
       ajustes: estado.ajustes,
-      usuario: buscarUsuario(estado.ajustes.usuarioActivoId),
+      usuario: auth.buscarUsuario(estado.ajustes.usuarioActivoId),
       modo,
       aviso,
       avisar,
       cerrarAviso,
       ejecutar,
       cambiarAjustes,
+      iniciarSesion,
+      cerrarSesion,
       restablecer,
       exportar,
       importar,
     }),
-    [cargando, errorCarga, estado, modo, aviso, avisar, cerrarAviso, ejecutar, cambiarAjustes, restablecer, exportar, importar],
+    [cargando, errorCarga, estado, modo, aviso, avisar, cerrarAviso, ejecutar, cambiarAjustes, iniciarSesion, cerrarSesion, restablecer, exportar, importar],
   );
 
   return <AppContext.Provider value={valor}>{children}</AppContext.Provider>;

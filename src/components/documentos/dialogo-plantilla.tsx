@@ -60,7 +60,7 @@ export function DialogoPlantilla({ plantilla, onCerrar }: { plantilla: Plantilla
         <Input {...conError("p-asunto", errorAsunto)} value={asunto} maxLength={100} onChange={(e) => setAsunto(e.target.value)} />
       </Campo>
       <Campo id="p-cuerpo" etiqueta="Texto" error={errorCuerpo} ayuda="Sustituye lo que está [entre corchetes].">
-        <Textarea {...conError("p-cuerpo", errorCuerpo)} className="min-h-36" value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} />
+        <Textarea {...conError("p-cuerpo", errorCuerpo)} className="min-h-36" maxLength={8000} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} />
       </Campo>
       {huecos.length > 0 && <p className="rounded-lg bg-aviso-fondo p-3 text-sm text-aviso">Huecos por rellenar: {huecos.join(", ")}</p>}
       <details className="rounded-lg border p-3">

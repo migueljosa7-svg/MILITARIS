@@ -20,6 +20,7 @@ import type {
   TipoMarca,
   UsuarioDemo,
 } from "@/types";
+import { auditoria, auth } from "./adapters";
 import { ESTADOS_TRAMITE, MARCAS, TIPOS_SOLICITUD, UBICACION_FICTICIA } from "@/data/catalogos";
 import { buscarUsuario, nombreCompleto, nombreDe } from "@/data/usuarios";
 import { aISODia, combinar, formatoDia, formatoDuracion, formatoHora, formatoRango } from "./fechas";
@@ -28,14 +29,6 @@ import { nuevoId } from "./ids";
 import { validarComision, validarSolicitud } from "./validacion";
 
 export type ClaseTramite = "solicitud" | "comision";
-
-function auditar(userId: string, accion: string, detalle: string): Operacion {
-  return {
-    accion: "guardar",
-    coleccion: "auditoria",
-    item: { id: nuevoId("a"), userId, fecha: new Date().toISOString(), accion, detalle },
-  };
-}
 
 type NuevoElemento = Omit<ElementoBandeja, "id" | "fecha" | "leido" | "hecho"> &
   Partial<Pick<ElementoBandeja, "leido" | "hecho">>;
@@ -79,7 +72,7 @@ export function fichar(datos: Datos, usuario: UsuarioDemo, tipo: TipoMarca, ajus
 
   const ops: Operacion[] = [
     { accion: "guardar", coleccion: "jornadas", item: jornada },
-    auditar(usuario.id, `Fichaje: ${MARCAS[tipo]}`, `${formatoDia(jornada.fecha)} a las ${formatoHora(marca.hora)}`),
+    ...auditoria.registrar(usuario.id, `Fichaje: ${MARCAS[tipo]}`, `${formatoDia(jornada.fecha)} a las ${formatoHora(marca.hora)}`),
   ];
 
   let resumen: { hoy: number; semana: number } | undefined;
@@ -238,7 +231,7 @@ export function guardarTramite(
         href: rutaDe(clase, tramite.id),
         refId: tramite.id,
       }),
-      auditar(usuario.id, `${nombre}: borrador guardado`, titulo),
+      ...auditoria.registrar(usuario.id, `${nombre}: borrador guardado`, titulo),
     );
     return ops;
   }
@@ -269,7 +262,7 @@ export function guardarTramite(
   }
   const evento = eventoDe(clase, tramite, estado);
   if (evento) ops.push({ accion: "guardar", coleccion: "eventos", item: evento });
-  ops.push(auditar(usuario.id, `${nombre} enviada`, titulo));
+  ops.push(...auditoria.registrar(usuario.id, `${nombre} enviada`, titulo));
   return ops;
 }
 
@@ -286,6 +279,8 @@ export function resolverTramite(
   const coleccion: (Solicitud | Comision)[] = clase === "solicitud" ? datos.solicitudes : datos.comisiones;
   const previo = coleccion.find((t) => t.id === id);
   if (!previo || previo.estado !== "pendiente") throw new Error("Esta gestión ya no está pendiente.");
+  // Comprobación de demostración: en la Fase 2 la debe repetir el servidor.
+  if (!auth.puedeResolver(actorId, previo)) throw new Error("No tienes permiso para responder a esta gestión.");
   if (decision !== "aprobada" && !comentario.trim()) {
     throw new Error("Escribe un comentario para explicar la decisión.");
   }
@@ -334,7 +329,7 @@ export function resolverTramite(
   }
   const correccion = clase === "solicitud" ? (tramite as Solicitud).correccion : undefined;
   if (decision === "aprobada" && correccion) ops.push(...aplicarCorreccion(datos, tramite.userId, correccion));
-  ops.push(auditar(actorId, `${clase === "solicitud" ? "Solicitud" : "Comisión"}: ${resultado.toLowerCase()}`, `${titulo} (de ${buscarUsuario(tramite.userId)?.nombre ?? "usuario demo"})`));
+  ops.push(...auditoria.registrar(actorId, `${clase === "solicitud" ? "Solicitud" : "Comisión"}: ${resultado.toLowerCase()}`, `${titulo} (de ${buscarUsuario(tramite.userId)?.nombre ?? "usuario demo"})`));
   return ops;
 }
 
@@ -346,7 +341,7 @@ export function borrarBorrador(datos: Datos, userId: string, clase: ClaseTramite
     { accion: "borrar", coleccion: clase === "solicitud" ? "solicitudes" : "comisiones", id },
     { accion: "borrar", coleccion: "eventos", id: `e-${id}` },
     ...borrarBandejaDe(datos, id),
-    auditar(userId, "Borrador eliminado", tituloDe(clase, t)),
+    ...auditoria.registrar(userId, "Borrador eliminado", tituloDe(clase, t)),
   ];
 }
 
@@ -365,7 +360,7 @@ export function guardarDocumento(datos: Datos, doc: Documento): Operacion[] {
       refId: doc.id,
       leido: true,
     }),
-    auditar(doc.userId, esNuevo ? "Documento añadido" : "Documento actualizado", doc.nombre),
+    ...auditoria.registrar(doc.userId, esNuevo ? "Documento añadido" : "Documento actualizado", doc.nombre),
   ];
 }
 
@@ -385,7 +380,7 @@ export function borrarDocumento(datos: Datos, id: string): Operacion[] {
     ...datos.comisiones.filter(usa).map((c): Operacion => ({ accion: "guardar", coleccion: "comisiones", item: sin(c) })),
     ...datos.comunicaciones.filter(usa).map((m): Operacion => ({ accion: "guardar", coleccion: "comunicaciones", item: sin(m) })),
     ...borrarBandejaDe(datos, id),
-    auditar(doc.userId, "Documento eliminado", doc.nombre),
+    ...auditoria.registrar(doc.userId, "Documento eliminado", doc.nombre),
   ];
 }
 
@@ -431,7 +426,7 @@ export function guardarComunicacion(
       }),
     );
   }
-  ops.push(auditar(usuario.id, enviar ? "Correo simulado enviado" : "Correo guardado como borrador", asunto));
+  ops.push(...auditoria.registrar(usuario.id, enviar ? "Correo simulado enviado" : "Correo guardado como borrador", asunto));
   return ops;
 }
 
@@ -439,7 +434,7 @@ export function borrarComunicacion(datos: Datos, userId: string, id: string): Op
   return [
     { accion: "borrar", coleccion: "comunicaciones", id },
     ...borrarBandejaDe(datos, id),
-    auditar(userId, "Borrador de correo eliminado", datos.comunicaciones.find((m) => m.id === id)?.asunto || "(sin asunto)"),
+    ...auditoria.registrar(userId, "Borrador de correo eliminado", datos.comunicaciones.find((m) => m.id === id)?.asunto || "(sin asunto)"),
   ];
 }
 
@@ -457,7 +452,7 @@ export function crearRecordatorio(datos: Datos, userId: string, e: Pick<EventoCa
       href: `/gestiones?tab=calendario&dia=${e.fecha}`,
       refId: id,
     }),
-    auditar(userId, "Recordatorio creado", e.titulo),
+    ...auditoria.registrar(userId, "Recordatorio creado", e.titulo),
   ];
 }
 

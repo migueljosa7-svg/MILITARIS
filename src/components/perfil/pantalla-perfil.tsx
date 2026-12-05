@@ -18,7 +18,7 @@ const IDS = ["datos", "comunicaciones", "asistente", "instalar", "privacidad"] a
 type Seccion = (typeof IDS)[number];
 
 function MisDatos() {
-  const { usuario, cambiarAjustes } = useSesion();
+  const { usuario, cerrarSesion } = useSesion();
   const [perfiles, setPerfiles] = useState(false);
   const filas: [string, string][] = [
     ["Empleo", usuario.empleo],
@@ -50,7 +50,7 @@ function MisDatos() {
         ))}
       </dl>
       <Button size="lg" onClick={() => setPerfiles(true)}><Repeat aria-hidden /> Cambiar perfil / Demo</Button>
-      <Button size="lg" variant="outline" onClick={() => cambiarAjustes({ usuarioActivoId: null })}><LogOut aria-hidden /> Cerrar sesión demo</Button>
+      <Button size="lg" variant="outline" onClick={() => void cerrarSesion()}><LogOut aria-hidden /> Cerrar sesión demo</Button>
       {perfiles && <DialogoPerfiles onCerrar={() => setPerfiles(false)} />}
     </Tarjeta>
   );
