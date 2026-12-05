@@ -23,7 +23,9 @@ PWA para resolver gestiones administrativas cotidianas en pocos pasos, desde el 
 
 **Ubicación opcional:** apagada de serie. Se activa en Fichaje o en Perfil → Ajustes. Se pide solo al fichar o al pulsar un botón (nunca en segundo plano), se guarda redondeada (unos 100 m) y se borra en un toque. Si se deniega o falla, se ficha igual.
 
-**Letra:** normal, grande o muy grande. Antes de borrar algo o de salir con cambios sin guardar, la app pregunta.
+**Letra:** normal, grande o muy grande. Antes de borrar algo o de salir con cambios sin guardar, la app pregunta; si un formulario desaparece por el botón «atrás», se guarda como borrador.
+
+**Red de seguridad:** un fichaje se puede deshacer durante 5 minutos; aprobar y rechazar piden confirmación. Las correcciones admiten turnos de noche, y una guardia de 24 h no se da por olvidada (el límite son 26 h).
 
 **Perfiles de prueba:** Lucía (Tropa/Marinería), Marcos (Suboficial/Oficial), Elena (Mando/Responsable) y Pablo (Tropa).
 
@@ -106,6 +108,10 @@ La política de contenido bloquea la barra de comentarios que Vercel añade a la
 - [ ] Cambiar la clasificación de un documento, guardar y usarlo en un viaje.
 - [ ] Activar la ubicación, aceptar el permiso, fichar y borrarla. Repetir denegando el permiso.
 - [ ] Poner la letra «Muy grande» y recorrer las secciones.
+- [ ] Fichar salida y deshacerla.
+- [ ] Empezar una solicitud y pulsar «atrás»: debe quedar como borrador.
+- [ ] Corregir un turno de 22:00 a 06:00.
+- [ ] Como Mando, aprobar (pide confirmación) y ver un adjunto.
 - [ ] Usar una plantilla en una solicitud y en un correo.
 - [ ] Preguntar al asistente «quiero vacaciones» y revisar datos que faltan.
 - [ ] Crear un recordatorio y marcarlo como hecho.
