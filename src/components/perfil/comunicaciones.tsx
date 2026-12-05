@@ -39,7 +39,9 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
     setErrores(fallos);
     if (Object.keys(fallos).length) return;
     setGuardando(true);
-    const ok = await ejecutar((d) => guardarComunicacion(d, usuario, m, enviar), enviar ? "Envío simulado: no sale ningún correo real" : "Borrador guardado");
+    const ok = await ejecutar((d) => guardarComunicacion(d, usuario, m, enviar), enviar
+      ? { titulo: "Mensaje enviado (simulado)", detalle: "Queda guardado en Mensajes. No ha salido ningún correo real." }
+      : { titulo: "Guardado para luego", detalle: "Lo tienes en Mensajes y en «Mis pendientes»." });
     setGuardando(false);
     if (ok) onCerrar();
   }
@@ -72,7 +74,7 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
                   size="sm"
                   aria-pressed={marcado}
                   variant={marcado ? "default" : "outline"}
-                  className="h-auto min-h-10 rounded-full py-2 whitespace-normal"
+                  className="h-auto min-h-12 rounded-full py-2 whitespace-normal"
                   onClick={() => setM((a) => ({ ...a, destinatarios: marcado ? a.destinatarios.filter((x) => x !== c.id) : [...a.destinatarios, c.id] }))}
                 >
                   {c.nombre}
@@ -143,8 +145,8 @@ export function Comunicaciones() {
   );
 
   return (
-    <Tarjeta titulo="Comunicaciones (simuladas)">
-      <Button size="lg" onClick={() => fijar({ nueva: "1", ver: null })}><Plus aria-hidden /> Nuevo aviso / correo</Button>
+    <Tarjeta titulo="Mensajes (simulados)">
+      <Button size="lg" onClick={() => fijar({ nueva: "1", ver: null })}><Plus aria-hidden /> Escribir un mensaje</Button>
       {propias.length === 0 ? <Vacio texto="No has escrito ningún mensaje." /> : lista(propias, false)}
       {recibidas.length > 0 && (
         <>

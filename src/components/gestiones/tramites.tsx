@@ -12,6 +12,7 @@ import { PLANTILLAS } from "@/data/plantillas";
 import { borrarBorrador, guardarTramite, nuevaComision, nuevaSolicitud, type ClaseTramite } from "@/lib/acciones";
 import { calcularComision, euros } from "@/lib/comisiones";
 import { formatoRango } from "@/lib/fechas";
+import { enviado } from "@/lib/mensajes";
 import { NOMBRES_CAMPOS, validarComision, validarSolicitud } from "@/lib/validacion";
 import type { Comision, Solicitud, TipoSolicitud } from "@/types";
 import { FormComision } from "./form-comision";
@@ -56,7 +57,7 @@ function Detalle({ clase, tramite, onCerrar, onEditar }: { clase: ClaseTramite; 
       <div><EstadoBadge estado={tramite.estado} /></div>
       <ResumenTramite clase={clase} tramite={tramite} />
       {editable && (
-        <div className="grid gap-2">
+        <div className="grid gap-3">
           {faltan.length > 0 && (
             <div className="rounded-lg bg-aviso-fondo p-3 text-aviso">
               <p className="flex items-center gap-2 font-semibold"><TriangleAlert className="size-5" aria-hidden /> Antes de enviar, completa:</p>
@@ -67,14 +68,14 @@ function Detalle({ clase, tramite, onCerrar, onEditar }: { clase: ClaseTramite; 
           )}
           <Button size="lg" onClick={onEditar}><Pencil aria-hidden /> {faltan.length ? "Completar" : "Editar"}</Button>
           {faltan.length === 0 && (
-            <Button size="lg" variant="outline" onClick={() => ejecutar((d) => guardarTramite(d, usuario, clase, tramite, true), "Enviada")}>
+            <Button size="lg" variant="outline" onClick={() => ejecutar((d) => guardarTramite(d, usuario, clase, tramite, true), enviado(clase, !!tramite.responsableId))}>
               <Send aria-hidden /> {tramite.estado === "devuelta" ? "Volver a enviar" : "Enviar ahora"}
             </Button>
           )}
           <BotonConfirmar
             confirmar="Pulsa otra vez para borrar"
             onConfirmar={async () => {
-              if (await ejecutar((d) => borrarBorrador(d, usuario.id, clase, tramite.id), "Borrado")) onCerrar();
+              if (await ejecutar((d) => borrarBorrador(d, usuario.id, clase, tramite.id), "Borrador borrado")) onCerrar();
             }}
           >
             Borrar
@@ -83,7 +84,7 @@ function Detalle({ clase, tramite, onCerrar, onEditar }: { clase: ClaseTramite; 
       )}
       {tramite.estado === "pendiente" && (
         <details className="rounded-xl border border-dashed p-3">
-          <summary className="min-h-8 font-semibold">Demo: simular la respuesta del responsable</summary>
+          <summary className="font-semibold">Demo: simular la respuesta del responsable</summary>
           <div className="mt-3">
             <Resolver clase={clase} id={tramite.id} actorId={tramite.responsableId || usuario.id} />
           </div>
@@ -105,26 +106,22 @@ export function ListaTramites({ clase }: { clase: ClaseTramite }) {
   const editar = params.get("editar");
   const nueva = params.get("nueva") === "1";
   const cerrar = () => fijar({ ver: null, editar: null, nueva: null, doc: null, tipo: null, plantilla: null });
-  const nombre = clase === "solicitud" ? "solicitud" : "comisión";
 
   return (
-    <Tarjeta titulo={clase === "solicitud" ? "Mis solicitudes" : "Mis comisiones y dietas"}>
-      <Button size="lg" onClick={() => fijar({ nueva: "1", ver: null })}><Plus aria-hidden /> Nueva {nombre}</Button>
-      {clase === "solicitud" && (
-        <div className="grid grid-cols-3 gap-2">
-          {(["vacaciones", "permiso", "incidencia"] as const).map((t) => (
-            <Button key={t} variant="outline" className="px-2" onClick={() => fijar({ nueva: "1", tipo: t, ver: null })}>{TIPOS_SOLICITUD[t]}</Button>
-          ))}
-        </div>
+    <Tarjeta titulo={clase === "solicitud" ? "Mis permisos y solicitudes" : "Mis viajes y dietas"}>
+      <Button size="lg" className="h-auto min-h-16 py-3 text-lg whitespace-normal" onClick={() => fijar({ nueva: "1", ver: null })}>
+        <Plus aria-hidden /> {clase === "solicitud" ? "Pedir permiso, vacaciones u otra cosa" : "Preparar un viaje"}
+      </Button>
+      {todos.length > 4 && (
+        <NativeSelect aria-label="Filtrar por estado" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+          <NativeSelectOption value="todas">Ver todas</NativeSelectOption>
+          {Object.entries(ESTADOS_TRAMITE).map(([id, texto]) => <NativeSelectOption key={id} value={id}>{texto}</NativeSelectOption>)}
+        </NativeSelect>
       )}
-      <NativeSelect aria-label="Filtrar por estado" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
-        <NativeSelectOption value="todas">Todos los estados</NativeSelectOption>
-        {Object.entries(ESTADOS_TRAMITE).map(([id, texto]) => <NativeSelectOption key={id} value={id}>{texto}</NativeSelectOption>)}
-      </NativeSelect>
       {lista.length === 0 ? (
-        <Vacio texto={`No hay nada aquí. Pulsa «Nueva ${nombre}».`} />
+        <Vacio texto="Todavía no hay nada. Usa el botón de arriba." />
       ) : (
-        <ul className="grid gap-2" data-testid={`lista-${clase}`}>
+        <ul className="grid gap-3" data-testid={`lista-${clase}`}>
           {lista.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => fijar({ ver: t.id })} className="flex w-full items-center gap-3 rounded-xl border p-3 text-left hover:bg-accent">

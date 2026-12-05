@@ -107,7 +107,10 @@ export function Modal({
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent
-        onInteractOutside={protegido ? (e) => e.preventDefault() : undefined}
+        onInteractOutside={(e) => {
+          // Tocar el mensaje de confirmación nunca cierra el diálogo.
+          if (protegido || (e.target as Element | null)?.closest?.("[data-aviso]")) e.preventDefault();
+        }}
         {...(descripcion ? {} : { "aria-describedby": undefined })}
       >
         <DialogHeader>
@@ -162,14 +165,20 @@ export function Pestanas<T extends string>({
   etiqueta: string;
 }) {
   return (
-    <nav aria-label={etiqueta} className="flex flex-wrap gap-2">
+    <nav
+      aria-label={etiqueta}
+      className={cn("grid gap-2 sm:flex sm:flex-wrap", opciones.length === 3 ? "grid-cols-3" : "grid-cols-2")}
+    >
       {opciones.map((o) => (
         <Button
           key={o.id}
           type="button"
           variant={o.id === activa ? "default" : "outline"}
           aria-current={o.id === activa ? "page" : undefined}
-          className="rounded-full"
+          className={cn(
+            "h-auto min-h-12 rounded-xl px-2 py-2 leading-tight whitespace-normal",
+            opciones.length > 3 && opciones.length % 2 === 1 && "last:col-span-2",
+          )}
           onClick={() => onCambiar(o.id)}
         >
           {o.texto}

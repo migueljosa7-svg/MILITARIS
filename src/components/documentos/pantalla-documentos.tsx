@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { FileImage, FileText, FileType2, LayoutTemplate, Search } from "lucide-react";
+import { FileCheck2, FileImage, FileText, FileType2, LayoutTemplate, Receipt, Search, TriangleAlert } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { BotonesCaptura, useSubirDocumentos } from "@/components/comunes/adjuntos";
-import { Campo, Modal, Tarjeta, Titulo, Vacio } from "@/components/comunes/basicos";
+import { Modal, Tarjeta, Titulo, Vacio } from "@/components/comunes/basicos";
+import { Opciones } from "@/components/comunes/pasos";
 import { useParametros } from "@/components/comunes/hooks";
 import { TIPOS_DOCUMENTO } from "@/data/catalogos";
 import { PLANTILLAS } from "@/data/plantillas";
@@ -19,33 +20,38 @@ import type { TipoDocumento } from "@/types";
 import { DialogoPlantilla } from "./dialogo-plantilla";
 import { separarEtiquetas, VistaDocumento } from "./vista-documento";
 
+const CLASES: { id: TipoDocumento; texto: string; icono: React.ReactNode }[] = [
+  { id: "justificante", texto: "Justificante", icono: <FileCheck2 aria-hidden /> },
+  { id: "comision", texto: "Viaje o ticket", icono: <Receipt aria-hidden /> },
+  { id: "parte", texto: "Parte", icono: <TriangleAlert aria-hidden /> },
+  { id: "otro", texto: "Otra cosa", icono: <FileText aria-hidden /> },
+];
+
 function Subida({ onSubido }: { onSubido: (ids: string[]) => void }) {
   const { subir, subiendo } = useSubirDocumentos();
   const [tipo, setTipo] = useState<TipoDocumento>("justificante");
   const [etiquetas, setEtiquetas] = useState("");
   return (
-    <div className="grid gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Campo id="u-tipo" etiqueta="Guardar como">
-          <NativeSelect id="u-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDocumento)}>
-            {Object.entries(TIPOS_DOCUMENTO).map(([id, t]) => <NativeSelectOption key={id} value={id}>{t}</NativeSelectOption>)}
-          </NativeSelect>
-        </Campo>
-        <Campo id="u-etiquetas" etiqueta="Etiquetas (opcional)">
-          <Input id="u-etiquetas" placeholder="cita, transporte…" value={etiquetas} onChange={(e) => setEtiquetas(e.target.value)} />
-        </Campo>
+    <div className="grid gap-5">
+      <Opciones id="u-tipo" etiqueta="Paso 1: ¿Qué vas a guardar?" opciones={CLASES} valor={tipo} onElegir={setTipo} />
+      <div className="grid gap-2">
+        <p className="font-semibold">Paso 2: Haz una foto o elige el archivo</p>
+        <BotonesCaptura
+          subiendo={subiendo}
+          onArchivos={async (archivos, origen) => {
+            const ids = await subir(archivos, { tipo, etiquetas: separarEtiquetas(etiquetas), origen });
+            if (ids.length) {
+              setEtiquetas("");
+              onSubido(ids);
+            }
+          }}
+        />
       </div>
-      <BotonesCaptura
-        subiendo={subiendo}
-        onArchivos={async (archivos, origen) => {
-          const ids = await subir(archivos, { tipo, etiquetas: separarEtiquetas(etiquetas), origen });
-          if (ids.length) {
-            setEtiquetas("");
-            onSubido(ids);
-          }
-        }}
-      />
-      <p className="text-sm text-muted-foreground">Fotos, PDF o texto (máx. 4 MB). Se guardan solo en este dispositivo. No uses documentos reales.</p>
+      <details className="rounded-xl border px-3">
+        <summary className="font-semibold">Añadir palabras para encontrarlo (opcional)</summary>
+        <Input aria-label="Etiquetas separadas por comas" className="mb-3" maxLength={200} placeholder="cita, tren…" value={etiquetas} onChange={(e) => setEtiquetas(e.target.value)} />
+      </details>
+      <p className="text-sm text-muted-foreground">Fotos, PDF o texto de hasta 4 MB. Se quedan en este dispositivo. No uses documentos reales.</p>
     </div>
   );
 }
@@ -63,13 +69,13 @@ export function PantallaDocumentos() {
 
   return (
     <>
-      <Titulo texto="Documentos" ayuda="Escanea, guarda y reutiliza." />
+      <Titulo texto="Documentos" ayuda="Guarda un papel haciéndole una foto." />
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <div className="grid gap-4">
           <Tarjeta titulo="Añadir documento">
             <Subida onSubido={(ids) => fijar({ ver: ids[0], accion: null })} />
           </Tarjeta>
-          <Tarjeta titulo="Plantillas">
+          <Tarjeta titulo="Escritos ya preparados">
             <ul className="grid gap-2 sm:grid-cols-2">
               {PLANTILLAS.map((p) => (
                 <li key={p.id}>
@@ -124,7 +130,7 @@ export function PantallaDocumentos() {
       </div>
 
       {accion === "subir" && (
-        <Modal titulo="Escanear o subir documento" onCerrar={() => fijar({ accion: null })}>
+        <Modal titulo="Subir un documento" onCerrar={() => fijar({ accion: null })}>
           <Subida onSubido={(ids) => fijar({ ver: ids[0], accion: null })} />
         </Modal>
       )}

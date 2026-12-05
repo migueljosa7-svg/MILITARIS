@@ -65,10 +65,10 @@ export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { cla
       {adjuntos.length > 0 && (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
           {adjuntos.map((d) => (
-            <li key={d.id} className="flex min-h-9 items-center gap-2">
+            <li key={d.id} className="flex min-h-12 items-center gap-2">
               <FileText className="size-4 shrink-0" aria-hidden />
               {enlazarAdjuntos ? (
-                <Link href={`/documentos?ver=${d.id}`} className="min-w-0 truncate underline">{d.nombre}</Link>
+                <Link href={`/documentos?ver=${d.id}`} className="flex min-h-12 min-w-0 items-center truncate underline">{d.nombre}</Link>
               ) : (
                 <button type="button" className="min-h-12 min-w-0 truncate text-left underline" onClick={() => descargarDocumento(d)}>
                   Descargar {d.nombre}

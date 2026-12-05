@@ -32,7 +32,7 @@ function FormRecordatorio({ fechaInicial, onCerrar }: { fechaInicial: string; on
     else if (fecha < aISODia(new Date())) fallos.fecha = "Elige hoy o una fecha futura.";
     setErrores(fallos);
     if (Object.keys(fallos).length) return;
-    if (await ejecutar((d) => crearRecordatorio(d, usuario.id, { titulo: titulo.trim(), fecha, ...(hora ? { hora } : {}) }), "Recordatorio creado")) onCerrar();
+    if (await ejecutar((d) => crearRecordatorio(d, usuario.id, { titulo: titulo.trim(), fecha, ...(hora ? { hora } : {}) }), { titulo: "Recordatorio creado", detalle: "Ya aparece en tu Calendario y en «Mis pendientes»." })) onCerrar();
   }
 
   return (
@@ -72,7 +72,7 @@ function Evento({ e }: { e: EventoCalendario }) {
         {e.tipo === "recordatorio" && (
           <span className="ml-auto flex gap-2">
             <Button size="sm" variant="outline" onClick={() => ejecutar((d) => completarEvento(d, e.id, !e.completado))}>{e.completado ? "Reabrir" : "Hecho"}</Button>
-            <BotonConfirmar className="h-10" confirmar="¿Borrar?" onConfirmar={() => ejecutar((d) => borrarEvento(d, e.id), "Recordatorio borrado")}>
+            <BotonConfirmar className="h-12" confirmar="¿Borrar?" onConfirmar={() => ejecutar((d) => borrarEvento(d, e.id), "Recordatorio borrado")}>
               <Trash2 className="size-4" aria-label="Borrar recordatorio" />
             </BotonConfirmar>
           </span>

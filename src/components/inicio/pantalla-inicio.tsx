@@ -2,93 +2,83 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Camera, Clock, FilePlus2, Mail, Repeat, Search } from "lucide-react";
+import { Camera, Clock, FilePlus2, HelpCircle, Inbox, Repeat } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tarjeta, Vacio } from "@/components/comunes/basicos";
 import { TarjetaJornada } from "@/components/fichaje/tarjeta-jornada";
 import { ElementoLista } from "@/components/gestiones/bandeja";
 import { DialogoPerfiles } from "@/components/layout/selector-perfil";
 import { BotonInstalar } from "@/components/perfil/gestor-pwa";
-import { ROLES } from "@/data/catalogos";
-import { USUARIOS } from "@/data/usuarios";
 import { bandejaDe, esPendiente } from "@/lib/acciones";
 
-const ACCIONES = [
-  { href: "/fichaje", texto: "Fichar", Icono: Clock },
-  { href: "/gestiones?tab=solicitudes&nueva=1", texto: "Solicitar", Icono: FilePlus2 },
-  { href: "/documentos?accion=subir", texto: "Escanear / Subir doc", Icono: Camera },
-  { href: "/perfil?tab=comunicaciones&nueva=1", texto: "Enviar aviso / correo", Icono: Mail },
-  { href: "/perfil?tab=asistente", texto: "Consultar", Icono: Search },
-];
-
 export function PantallaInicio() {
-  const { datos, usuario, cambiarAjustes, avisar } = useSesion();
+  const { datos, usuario } = useSesion();
   const [perfiles, setPerfiles] = useState(false);
   const elementos = bandejaDe(datos, usuario.id);
   const pendientes = elementos.filter(esPendiente);
-  const notificaciones = elementos.filter((b) => b.categoria === "notificacion").sort((a, b) => Number(a.leido) - Number(b.leido));
+  const avisosNuevos = elementos.filter((b) => b.categoria === "notificacion" && !b.leido);
+
+  const acciones = [
+    { href: "/fichaje", texto: "Fichar", ayuda: "Mis horas", Icono: Clock },
+    { href: "/gestiones?tab=solicitudes&nueva=1", texto: "Pedir permiso", ayuda: "O vacaciones", Icono: FilePlus2 },
+    { href: "/documentos?accion=subir", texto: "Subir documento", ayuda: "Foto o archivo", Icono: Camera },
+    { href: "/gestiones?tab=bandeja", texto: "Mis pendientes", ayuda: pendientes.length ? `Tienes ${pendientes.length}` : "Todo al día", Icono: Inbox },
+  ];
 
   return (
     <>
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">Hola, {usuario.nombre}</h1>
-        <p className="text-muted-foreground">{usuario.empleo} · {ROLES[usuario.rol]}</p>
-      </div>
-
-      <div className="flex gap-2">
-        <NativeSelect
-          aria-label="Selector rápido de usuario demo"
-          className="bg-card"
-          value={usuario.id}
-          onChange={(e) => {
-            cambiarAjustes({ usuarioActivoId: e.target.value });
-            avisar("Perfil demo cambiado");
-          }}
-        >
-          {USUARIOS.map((u) => <NativeSelectOption key={u.id} value={u.id}>{u.nombre} · {ROLES[u.rol]}</NativeSelectOption>)}
-        </NativeSelect>
-        <Button variant="outline" className="h-12 shrink-0 bg-card" onClick={() => setPerfiles(true)}>
-          <Repeat aria-hidden />
-          <span className="sr-only sm:not-sr-only">Cambiar perfil / Demo</span>
+        <Button variant="outline" className="bg-card" onClick={() => setPerfiles(true)}>
+          <Repeat aria-hidden /> Cambiar perfil / Demo
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <div className="grid gap-4">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="grid gap-6">
           <TarjetaJornada />
           <section aria-label="Acciones rápidas">
-            <h2 className="mb-2 text-lg font-semibold">Acciones rápidas</h2>
-            <ul className="grid grid-cols-6 gap-2">
-              {ACCIONES.map(({ href, texto, Icono }, i) => (
-                <li key={texto} className={i < 3 ? "col-span-2" : "col-span-3"}>
-                  <Link href={href} className="flex h-full min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-card p-2 text-center text-sm font-semibold shadow-sm hover:bg-accent active:scale-[0.98]">
-                    <Icono className="size-7 text-primary" aria-hidden />
-                    {texto}
+            <h2 className="mb-3 text-xl font-bold">¿Qué necesitas hacer hoy?</h2>
+            <ul className="grid grid-cols-2 gap-3">
+              {acciones.map(({ href, texto, ayuda, Icono }) => (
+                <li key={texto}>
+                  <Link href={href} className="flex h-full min-h-32 flex-col items-center justify-center gap-1 rounded-2xl border-2 bg-card p-3 text-center shadow-sm hover:bg-accent active:scale-[0.98]">
+                    <Icono className="size-10 text-primary" aria-hidden />
+                    <span className="text-lg leading-tight font-bold">{texto}</span>
+                    <span className="text-sm text-muted-foreground">{ayuda}</span>
                   </Link>
                 </li>
               ))}
             </ul>
+            <Button asChild variant="outline" size="lg" className="mt-3 h-auto min-h-14 w-full bg-card py-3 whitespace-normal">
+              <Link href="/perfil?tab=asistente"><HelpCircle aria-hidden /> Necesito ayuda o enviar un aviso</Link>
+            </Button>
           </section>
-          <BotonInstalar />
         </div>
 
-        <div className="grid gap-4">
-          <Tarjeta titulo={`Pendientes (${pendientes.length})`} accion={<Button asChild variant="link"><Link href="/gestiones?tab=bandeja">Ver bandeja</Link></Button>}>
+        <div className="grid gap-6">
+          {avisosNuevos.length > 0 && (
+            <Tarjeta titulo="Novedades">
+              <ul className="grid gap-3">{avisosNuevos.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
+              <Button asChild variant="outline">
+                <Link href="/gestiones?tab=bandeja&filtro=notificacion">Ver mis avisos ({avisosNuevos.length})</Link>
+              </Button>
+            </Tarjeta>
+          )}
+          <Tarjeta titulo="Te queda por hacer">
             {pendientes.length === 0 ? (
-              <Vacio texto="¡Todo al día!" />
+              <Vacio texto="Nada pendiente. ¡Todo al día!" />
             ) : (
-              <ul className="grid gap-2">{pendientes.slice(0, 3).map((b) => <ElementoLista key={b.id} item={b} acciones={false} />)}</ul>
+              <>
+                <ul className="grid gap-3">{pendientes.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
+                {pendientes.length > 2 && (
+                  <Button asChild variant="outline"><Link href="/gestiones?tab=bandeja">Ver los {pendientes.length}</Link></Button>
+                )}
+              </>
             )}
           </Tarjeta>
-          <Tarjeta titulo="Notificaciones recientes" accion={<Button asChild variant="link"><Link href="/gestiones?tab=bandeja&filtro=notificacion">Ver todas</Link></Button>}>
-            {notificaciones.length === 0 ? (
-              <Vacio texto="Sin notificaciones." />
-            ) : (
-              <ul className="grid gap-2">{notificaciones.slice(0, 3).map((b) => <ElementoLista key={b.id} item={b} acciones={false} />)}</ul>
-            )}
-          </Tarjeta>
+          <BotonInstalar />
         </div>
       </div>
 

@@ -1,6 +1,8 @@
 "use client";
 
+import { Users } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
+import { Button } from "@/components/ui/button";
 import { Pestanas, Titulo } from "@/components/comunes/basicos";
 import { useParametros } from "@/components/comunes/hooks";
 import { bandejaDe, esPendiente } from "@/lib/acciones";
@@ -17,23 +19,38 @@ export function PantallaGestiones() {
   const { params, fijar } = useParametros();
   const pedida = params.get("tab") as Seccion;
   const activa: Seccion = IDS.includes(pedida) ? pedida : "bandeja";
-  const porRevisar = bandejaDe(datos, usuario.id).filter((b) => b.categoria === "pendiente" && !b.hecho).length;
+  const mios = bandejaDe(datos, usuario.id);
+  const porRevisar = mios.filter((b) => b.categoria === "pendiente" && !b.hecho).length;
+  const esMando = usuario.rol === "mando";
+  const ir = (tab: Seccion) => fijar({ tab }, { limpiar: true });
+  const botonPanel = (
+    <Button
+      variant={activa === "panel" ? "default" : esMando ? "outline" : "ghost"}
+      aria-current={activa === "panel" ? "page" : undefined}
+      className="h-auto min-h-12 w-full py-2 whitespace-normal sm:w-auto"
+      onClick={() => ir("panel")}
+    >
+      <Users aria-hidden />
+      {esMando ? `Revisar lo de mi equipo${porRevisar ? ` (${porRevisar})` : ""}` : "Probar el panel de responsable"}
+    </Button>
+  );
 
   return (
     <>
-      <Titulo texto="Gestiones" ayuda="Pide, sigue y resuelve." />
+      <Titulo texto="Gestiones" ayuda="¿Qué necesitas hacer?" />
       <Pestanas
         etiqueta="Secciones de gestiones"
-        activa={activa}
-        onCambiar={(tab) => fijar({ tab }, { limpiar: true })}
+        activa={activa as Exclude<Seccion, "panel">}
+        onCambiar={ir}
         opciones={[
-          { id: "bandeja", texto: "Bandeja", contador: bandejaDe(datos, usuario.id).filter(esPendiente).length },
-          { id: "solicitudes", texto: "Solicitudes" },
-          { id: "comisiones", texto: "Comisiones y dietas" },
+          { id: "bandeja", texto: "Mis pendientes", contador: mios.filter(esPendiente).length },
+          { id: "solicitudes", texto: "Permisos y solicitudes" },
+          { id: "comisiones", texto: "Viajes y dietas" },
           { id: "calendario", texto: "Calendario" },
-          { id: "panel", texto: "Panel responsable", contador: usuario.rol === "mando" ? porRevisar : 0 },
         ]}
       />
+      {/* El mando ve el acceso arriba; el resto, al final, sin estorbar. */}
+      {esMando && botonPanel}
       <div className="max-w-3xl">
         {activa === "bandeja" && <Bandeja />}
         {activa === "solicitudes" && <ListaTramites key="s" clase="solicitud" />}
@@ -41,6 +58,7 @@ export function PantallaGestiones() {
         {activa === "calendario" && <Calendario />}
         {activa === "panel" && <PanelResponsable />}
       </div>
+      {!esMando && activa !== "panel" && botonPanel}
     </>
   );
 }

@@ -34,7 +34,7 @@ export function DialogoJustificante({ fecha, periodoInicial, onCerrar }: { fecha
           origen: "fichaje",
           creadoEn: new Date().toISOString(),
         }),
-      "Justificante guardado en Documentos",
+      { titulo: "Justificante guardado", detalle: "Lo tienes en Documentos.", accion: { texto: "Ver documentos", href: "/documentos" } },
     );
   }
 

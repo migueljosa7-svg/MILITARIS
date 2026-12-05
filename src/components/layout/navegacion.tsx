@@ -42,7 +42,7 @@ export function BarraInferior() {
               <Link
                 href={href}
                 aria-current={activa ? "page" : undefined}
-                className={cn("relative flex h-16 flex-col items-center justify-center gap-0.5 text-xs", activa ? "font-bold text-primary" : "text-muted-foreground")}
+                className={cn("relative flex h-16 flex-col items-center justify-center gap-0.5 text-[0.68rem] min-[360px]:text-xs", activa ? "font-bold text-primary" : "text-muted-foreground")}
               >
                 <span className={cn("rounded-full px-3 py-1", activa && "bg-accent")}>
                   <Icono className="size-6" aria-hidden />

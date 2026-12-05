@@ -57,6 +57,18 @@
 }
 
 @layer base {
+  /* Letra un 6 % mayor: toda la escala (texto y botones) crece con ella. */
+  html {
+    font-size: 106.25%;
+  }
+  /* Sin esto, un grupo de campos se ensancha con los nombres largos y desborda el móvil. */
+  fieldset {
+    min-width: 0;
+  }
+  summary {
+    min-height: 3rem;
+    align-content: center;
+  }
   * {
     @apply border-border;
   }
@@ -69,6 +81,23 @@
   select:not(:disabled),
   summary {
     cursor: pointer;
+  }
+}
+
+/* Confirmaciones: abajo, sobre el menú, para no tapar el estado de jornada.
+   Con un diálogo abierto suben, para no tapar sus botones. */
+.zona-avisos {
+  bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+}
+
+body:has([role="dialog"]) .zona-avisos {
+  top: calc(env(safe-area-inset-top) + 0.5rem);
+  bottom: auto;
+}
+
+@media (min-width: 48rem) {
+  .zona-avisos {
+    bottom: 1.5rem;
   }
 }
 

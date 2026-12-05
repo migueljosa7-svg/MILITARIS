@@ -131,7 +131,7 @@ function Historial() {
                   {j.corregida && <Badge variant="secondary">Corregida</Badge>}
                   {abierta && <Badge className="bg-aviso-fondo text-aviso">{j.fecha === aISODia(ahora) ? "En curso" : "Sin cerrar"}</Badge>}
                   {j.marcas.some((x) => x.ubicacionSimulada) && <Badge variant="outline">Ubicación simulada</Badge>}
-                  <span className="ml-auto flex gap-2">
+                  <span className="ml-auto flex flex-wrap gap-3">
                     <Button variant="ghost" size="sm" onClick={() => fijar({ corregir: j.fecha })}><PencilLine aria-hidden /> Corregir</Button>
                     <Button variant="ghost" size="sm" onClick={() => fijar({ justificante: j.fecha })}><FileCheck2 aria-hidden /> Justificante</Button>
                   </span>
@@ -160,7 +160,7 @@ export function PantallaFichaje() {
 
   return (
     <>
-      <Titulo texto="Fichaje" ayuda="Entrada, pausas, salida y correcciones." />
+      <Titulo texto="Fichaje" ayuda="Ficha, mira tus horas o arregla un error." />
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <div className="grid gap-4">
           <TarjetaJornada />
@@ -179,7 +179,7 @@ export function PantallaFichaje() {
               <ul className="divide-y">
                 {correcciones.map((s) => (
                   <li key={s.id}>
-                    <Link href={`/gestiones?tab=solicitudes&ver=${s.id}`} className="flex min-h-11 items-center justify-between gap-2 py-2">
+                    <Link href={`/gestiones?tab=solicitudes&ver=${s.id}`} className="flex min-h-12 items-center justify-between gap-2 py-2">
                       <span>{s.titulo}</span>
                       <EstadoBadge estado={s.estado} />
                     </Link>

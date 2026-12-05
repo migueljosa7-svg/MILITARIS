@@ -55,7 +55,7 @@ export function DialogoCorreccion({ fechaInicial, onCerrar }: { fechaInicial: st
     setErrores(fallos);
     if (Object.keys(fallos).length) return;
     setEnviando(true);
-    const ok = await ejecutar((d) => guardarTramite(d, usuario, "solicitud", solicitud, true), "Corrección enviada para su aprobación");
+    const ok = await ejecutar((d) => guardarTramite(d, usuario, "solicitud", solicitud, true), { titulo: "Corrección enviada", detalle: "Si la aprueban, tu historial se actualizará solo.", accion: { texto: "Ver mis pendientes", href: "/gestiones?tab=bandeja" } });
     setEnviando(false);
     if (ok) onCerrar();
   }
@@ -64,7 +64,7 @@ export function DialogoCorreccion({ fechaInicial, onCerrar }: { fechaInicial: st
 
   return (
     <Modal
-      titulo="Corregir un fichaje"
+      titulo="Arreglar un fichaje"
       descripcion={`Si se aprueba, sustituirá los fichajes de ese día. Responde: ${usuario.responsableId ? nombreDe(usuario.responsableId) : "resolución simulada"}.`}
       onCerrar={onCerrar}
       protegido
@@ -103,7 +103,7 @@ export function DialogoCorreccion({ fechaInicial, onCerrar }: { fechaInicial: st
         <Campo id="c-motivo" etiqueta="¿Qué ha pasado?" error={errores.motivo}>
           <div className="flex flex-wrap gap-2">
             {MOTIVOS.map((m) => (
-              <Button key={m} type="button" size="sm" variant={motivo === m ? "default" : "outline"} className="h-auto min-h-10 rounded-full py-2 whitespace-normal" onClick={() => setMotivo(m)}>
+              <Button key={m} type="button" size="sm" variant={motivo === m ? "default" : "outline"} className="h-auto min-h-12 rounded-full py-2 whitespace-normal" onClick={() => setMotivo(m)}>
                 {m}
               </Button>
             ))}

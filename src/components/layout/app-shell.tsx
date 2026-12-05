@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, CheckCircle2, ShieldCheck, WifiOff } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, ShieldCheck, WifiOff, X } from "lucide-react";
 import { useApp } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { bandejaDe } from "@/lib/acciones";
@@ -28,22 +28,37 @@ function useConexion() {
 }
 
 function Avisos() {
-  const { avisos } = useApp();
+  const { aviso, cerrarAviso } = useApp();
+  const error = aviso?.tipo === "error";
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.25rem)] z-[70] flex flex-col items-center gap-2 px-4">
-      {avisos.map((a) => (
+    <div aria-live="polite" className="zona-avisos pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-3">
+      {aviso && (
         <div
-          key={a.id}
-          role={a.tipo === "error" ? "alert" : "status"}
+          key={aviso.id}
+          data-aviso
+          role={error ? "alert" : "status"}
           className={cn(
-            "flex max-w-md items-center gap-2 rounded-xl px-4 py-3 font-medium text-white shadow-lg animate-in fade-in slide-in-from-top-2",
-            a.tipo === "error" ? "bg-destructive" : "bg-exito",
+            "pointer-events-auto w-full max-w-md rounded-2xl border-2 bg-card p-3 shadow-xl animate-in fade-in slide-in-from-bottom-2",
+            error ? "border-destructive" : "border-exito",
           )}
         >
-          {a.tipo === "error" ? <AlertTriangle className="size-5 shrink-0" aria-hidden /> : <CheckCircle2 className="size-5 shrink-0" aria-hidden />}
-          {a.texto}
+          <div className="flex items-start gap-3">
+            {error ? <AlertTriangle className="mt-0.5 size-7 shrink-0 text-destructive" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-7 shrink-0 text-exito" aria-hidden />}
+            <div className="min-w-0 flex-1">
+              <p className="text-lg leading-snug font-bold">{aviso.titulo}</p>
+              {aviso.detalle && <p>{aviso.detalle}</p>}
+            </div>
+            <Button variant="ghost" size="icon" className="-mt-1 -mr-1 shrink-0" onClick={cerrarAviso} aria-label="Cerrar mensaje">
+              <X className="size-6" />
+            </Button>
+          </div>
+          {aviso.accion && (
+            <Button asChild variant="outline" className="mt-2 w-full">
+              <Link href={aviso.accion.href} onClick={cerrarAviso}>{aviso.accion.texto}</Link>
+            </Button>
+          )}
         </div>
-      ))}
+      )}
     </div>
   );
 }
@@ -56,7 +71,7 @@ function Cabecera() {
   return (
     <header className="sticky top-0 z-30 border-b bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
-        <Link href="/" className="flex items-center gap-2 font-bold tracking-wide">
+        <Link href="/" className="flex min-h-12 items-center gap-2 font-bold tracking-wide">
           <ShieldCheck className="size-6" aria-hidden />
           <span>MILITARIS</span>
         </Link>

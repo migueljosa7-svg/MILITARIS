@@ -36,12 +36,12 @@ export function AsistenteGuiado() {
   }
 
   return (
-    <Tarjeta titulo="Asistente guiado">
+    <Tarjeta titulo="Te ayudo paso a paso">
       <p className="flex gap-3 rounded-xl bg-accent p-3">
         <Bot className="size-6 shrink-0 text-primary" aria-hidden />
         <span>
           Hola, {usuario.nombre}. Soy un asistente <strong>simulado</strong> (sigue reglas fijas, sin inteligencia artificial externa).
-          {paso === "menu" ? " ¿Qué necesitas?" : ""}
+          {paso === "menu" ? " ¿Qué necesitas hacer hoy?" : ""}
         </span>
       </p>
 

@@ -62,13 +62,13 @@ export function VistaDocumento({ doc, onCerrar }: { doc: Documento; onCerrar: ()
   return (
     <Modal titulo={doc.nombre} descripcion={`${TIPOS_DOCUMENTO[doc.tipo]} · ${formatoTamano(doc.tamano)} · ${formatoMomento(doc.creadoEn)}`} onCerrar={onCerrar}>
       <Contenido doc={doc} />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <Button asChild><Link href={`/gestiones?tab=solicitudes&nueva=1&tipo=administrativa&doc=${doc.id}`}><Send aria-hidden /> En solicitud</Link></Button>
         <Button asChild><Link href={`/perfil?tab=comunicaciones&nueva=1&doc=${doc.id}`}><Mail aria-hidden /> En correo</Link></Button>
         <Button asChild variant="outline"><Link href={`/gestiones?tab=comisiones&nueva=1&doc=${doc.id}`}>En comisión</Link></Button>
         <Button variant="outline" onClick={() => descargar(doc.nombre, dataUrlABlob(doc.dataUrl, doc.mime))}><Download aria-hidden /> Descargar</Button>
       </div>
-      <details className="rounded-xl border p-3">
+      <details className="rounded-xl border px-3 pb-1">
         <summary className="font-semibold">Clasificar y renombrar</summary>
         <form onSubmit={guardar} className="mt-3 grid gap-3">
           <Campo id="d-nombre" etiqueta="Nombre"><Input id="d-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>

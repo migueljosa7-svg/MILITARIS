@@ -69,10 +69,10 @@ export function PantallaPerfil() {
         onCambiar={(tab) => fijar({ tab }, { limpiar: true })}
         opciones={[
           { id: "datos", texto: "Mis datos" },
-          { id: "comunicaciones", texto: "Comunicaciones" },
-          { id: "asistente", texto: "Asistente" },
-          { id: "instalar", texto: "Instalar app" },
-          { id: "privacidad", texto: "Datos y privacidad" },
+          { id: "comunicaciones", texto: "Mensajes" },
+          { id: "asistente", texto: "Ayuda" },
+          { id: "instalar", texto: "Instalar la app" },
+          { id: "privacidad", texto: "Privacidad y copias" },
         ]}
       />
       <div className="grid max-w-3xl gap-4">

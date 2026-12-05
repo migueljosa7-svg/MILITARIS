@@ -14,10 +14,10 @@ import {
 } from "@/lib/db";
 import { registrarServiceWorker } from "@/lib/pwa";
 import { nuevoId } from "@/lib/ids";
+import type { Mensaje } from "@/lib/mensajes";
 
-export interface Aviso {
+export interface Aviso extends Mensaje {
   id: string;
-  texto: string;
   tipo: "ok" | "error";
 }
 
@@ -28,13 +28,14 @@ interface Contexto {
   ajustes: Ajustes;
   usuario: UsuarioDemo | undefined;
   modo: ModoAlmacen;
-  avisos: Aviso[];
-  avisar: (texto: string, tipo?: Aviso["tipo"]) => void;
+  aviso: Aviso | null;
+  avisar: (mensaje: string | Mensaje, tipo?: Aviso["tipo"]) => void;
+  cerrarAviso: () => void;
   /**
    * Calcula los cambios sobre los datos MÁS RECIENTES y los guarda.
    * Devuelve false (y muestra el motivo) si la acción no es válida o no se pudo guardar.
    */
-  ejecutar: (accion: (datos: Datos) => Operacion[], mensajeOk?: string) => Promise<boolean>;
+  ejecutar: (accion: (datos: Datos) => Operacion[], mensajeOk?: string | Mensaje) => Promise<boolean>;
   cambiarAjustes: (cambios: Partial<Ajustes>) => void;
   restablecer: () => Promise<void>;
   exportar: () => string;
@@ -66,7 +67,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
   const [modo, setModo] = useState<ModoAlmacen>("indexeddb");
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Copia síncrona: evita duplicados con dobles pulsaciones antes de volver a pintar.
   const actual = useRef<Estado>(VACIO);
   const canal = useRef<BroadcastChannel | null>(null);
@@ -76,10 +78,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setEstado(e);
   }, []);
 
-  const avisar = useCallback((texto: string, tipo: Aviso["tipo"] = "ok") => {
-    const id = nuevoId("t");
-    setAvisos((a) => [...a.slice(-1), { id, texto, tipo }]);
-    setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), tipo === "error" ? 6000 : 3500);
+  const cerrarAviso = useCallback(() => {
+    clearTimeout(temporizador.current);
+    setAviso(null);
+  }, []);
+
+  // Un solo mensaje a la vez, con tiempo de sobra para leerlo.
+  const avisar = useCallback<Contexto["avisar"]>((mensaje, tipo = "ok") => {
+    const datos = typeof mensaje === "string" ? { titulo: mensaje } : mensaje;
+    clearTimeout(temporizador.current);
+    setAviso({ ...datos, tipo, id: nuevoId("t") });
+    temporizador.current = setTimeout(() => setAviso(null), datos.detalle || tipo === "error" ? 10_000 : 5000);
   }, []);
 
   const recargar = useCallback(async () => {
@@ -169,7 +178,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await restablecerDemo(actual.current.ajustes.usuarioActivoId);
       await recargar();
       canal.current?.postMessage("cambio");
-      avisar("Datos de demostración restablecidos.");
+      avisar({ titulo: "Datos de demostración restablecidos", detalle: "Todo está como al principio." });
     } catch (error) {
       console.error(error);
       avisar("No se pudieron restablecer los datos.", "error");
@@ -195,15 +204,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ajustes: estado.ajustes,
       usuario: buscarUsuario(estado.ajustes.usuarioActivoId),
       modo,
-      avisos,
+      aviso,
       avisar,
+      cerrarAviso,
       ejecutar,
       cambiarAjustes,
       restablecer,
       exportar,
       importar,
     }),
-    [cargando, errorCarga, estado, modo, avisos, avisar, ejecutar, cambiarAjustes, restablecer, exportar, importar],
+    [cargando, errorCarga, estado, modo, aviso, avisar, cerrarAviso, ejecutar, cambiarAjustes, restablecer, exportar, importar],
   );
 
   return <AppContext.Provider value={valor}>{children}</AppContext.Provider>;

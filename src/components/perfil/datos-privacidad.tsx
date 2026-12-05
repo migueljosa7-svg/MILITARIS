@@ -52,7 +52,7 @@ export function DatosPrivacidad() {
           size="lg"
           onClick={() => {
             descargar(`militaris-demo-${aISODia(new Date())}.json`, new Blob([exportar()], { type: "application/json" }));
-            avisar("Copia exportada");
+            avisar({ titulo: "Copia descargada", detalle: "Guárdala si quieres recuperar la demo más tarde." });
           }}
         >
           <Download aria-hidden /> Exportar JSON
@@ -83,7 +83,7 @@ export function DatosPrivacidad() {
             onClick={async () => {
               try {
                 await importar(copia.texto);
-                avisar("Copia importada");
+                avisar({ titulo: "Copia importada", detalle: "Ya estás viendo los datos de la copia." });
               } catch (error) {
                 avisar(error instanceof Error ? error.message : "No se pudo importar.", "error");
               }

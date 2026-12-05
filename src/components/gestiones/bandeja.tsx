@@ -4,8 +4,7 @@ import Link from "next/link";
 import { Bell, CalendarClock, Check, ClipboardList, FileText, Inbox, ListTodo, Undo2 } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Tarjeta, Vacio } from "@/components/comunes/basicos";
+import { Pestanas, Tarjeta, Vacio } from "@/components/comunes/basicos";
 import { useParametros } from "@/components/comunes/hooks";
 import { CATEGORIAS_BANDEJA } from "@/data/catalogos";
 import { bandejaDe, esPendiente, marcarBandeja } from "@/lib/acciones";
@@ -22,7 +21,8 @@ export const ICONOS_BANDEJA: Record<CategoriaBandeja, typeof Bell> = {
   recordatorio: CalendarClock,
 };
 
-export function ElementoLista({ item, acciones = true }: { item: ElementoBandeja; acciones?: boolean }) {
+/** «simple» (en Inicio): solo título y detalle, sin botones ni etiquetas. */
+export function ElementoLista({ item, simple = false }: { item: ElementoBandeja; simple?: boolean }) {
   const { ejecutar } = useSesion();
   const Icono = ICONOS_BANDEJA[item.categoria];
   const marcar = (cambios: { leido?: boolean; hecho?: boolean }, mensaje?: string) =>
@@ -31,13 +31,13 @@ export function ElementoLista({ item, acciones = true }: { item: ElementoBandeja
     <li className={cn("flex gap-3 rounded-xl border p-3", !item.leido && "border-primary bg-accent/50", item.hecho && "opacity-65")}>
       <Icono className="mt-1 size-5 shrink-0 text-primary" aria-hidden />
       <div className="min-w-0 flex-1">
-        <Link href={item.href} className="block" onClick={() => !item.leido && marcar({ leido: true })}>
+        <Link href={item.href} className="block min-h-12" onClick={() => !item.leido && marcar({ leido: true })}>
           <span className={cn("block break-words", !item.leido && "font-bold", item.hecho && "line-through")}>{item.titulo}</span>
           <span className="block text-sm break-words text-muted-foreground">{item.detalle}</span>
-          <span className="block text-xs text-muted-foreground">{CATEGORIAS_BANDEJA[item.categoria]} · {formatoMomento(item.fecha)}{!item.leido && " · Nuevo"}</span>
+          {!simple && <span className="block text-sm text-muted-foreground">{CATEGORIAS_BANDEJA[item.categoria]} · {formatoMomento(item.fecha)}{!item.leido && " · Nuevo"}</span>}
         </Link>
-        {acciones && (
-          <div className="mt-2 flex flex-wrap gap-2">
+        {!simple && (
+          <div className="mt-3 flex flex-wrap gap-3">
             <Button asChild size="sm"><Link href={item.href} onClick={() => !item.leido && marcar({ leido: true })}>Abrir</Link></Button>
             {item.categoria === "notificacion" || item.categoria === "documento" ? (
               !item.leido && <Button size="sm" variant="outline" onClick={() => marcar({ leido: true })}><Check aria-hidden /> Leído</Button>
@@ -56,35 +56,35 @@ export function ElementoLista({ item, acciones = true }: { item: ElementoBandeja
 export function Bandeja() {
   const { datos, usuario, ejecutar } = useSesion();
   const { params, fijar } = useParametros();
-  const filtro = params.get("filtro") ?? "pendientes";
+  const pedido = params.get("filtro");
+  const filtro = pedido === "notificacion" || pedido === "todo" ? pedido : "pendientes";
   const todos = bandejaDe(datos, usuario.id);
   const lista = todos.filter((b) => (filtro === "todo" ? true : filtro === "pendientes" ? esPendiente(b) : b.categoria === filtro));
   const sinLeer = lista.filter((b) => !b.leido);
 
   return (
-    <Tarjeta
-      titulo="Bandeja única"
-      accion={
-        sinLeer.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => ejecutar((d) => sinLeer.flatMap((b) => marcarBandeja(d, b.id, { leido: true })), "Todo marcado como leído")}>
-            Marcar leído ({sinLeer.length})
-          </Button>
-        )
-      }
-    >
-      <NativeSelect aria-label="Filtrar la bandeja" value={filtro} onChange={(e) => fijar({ filtro: e.target.value })}>
-        <NativeSelectOption value="pendientes">Lo que tengo pendiente ({todos.filter(esPendiente).length})</NativeSelectOption>
-        <NativeSelectOption value="todo">Todo ({todos.length})</NativeSelectOption>
-        {Object.entries(CATEGORIAS_BANDEJA).map(([id, texto]) => (
-          <NativeSelectOption key={id} value={id}>{texto} ({todos.filter((b) => b.categoria === id).length})</NativeSelectOption>
-        ))}
-      </NativeSelect>
+    <Tarjeta titulo="Mis pendientes y avisos">
+      <Pestanas
+        etiqueta="Qué quieres ver"
+        activa={filtro}
+        onCambiar={(f) => fijar({ filtro: f })}
+        opciones={[
+          { id: "pendientes", texto: "Por hacer", contador: todos.filter(esPendiente).length },
+          { id: "notificacion", texto: "Avisos", contador: todos.filter((b) => b.categoria === "notificacion" && !b.leido).length },
+          { id: "todo", texto: "Todo" },
+        ]}
+      />
       {lista.length === 0 ? (
-        <Vacio texto={filtro === "pendientes" ? "¡Todo al día! No tienes pendientes." : "No hay elementos en este filtro."} />
+        <Vacio texto={filtro === "pendientes" ? "¡Todo al día! No tienes nada pendiente." : "Aquí no hay nada todavía."} />
       ) : (
-        <ul className="grid gap-2" data-testid="bandeja">
+        <ul className="grid gap-3" data-testid="bandeja">
           {lista.map((b) => <ElementoLista key={b.id} item={b} />)}
         </ul>
+      )}
+      {sinLeer.length > 0 && (
+        <Button variant="ghost" onClick={() => ejecutar((d) => sinLeer.flatMap((b) => marcarBandeja(d, b.id, { leido: true })), "Todo marcado como leído")}>
+          <Check aria-hidden /> Marcar todo como leído
+        </Button>
       )}
     </Tarjeta>
   );

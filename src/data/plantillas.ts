@@ -75,14 +75,13 @@ export const PLANTILLAS_CORREO = [
   { id: "documentacion", nombre: "Envío de documentación", asunto: "Remisión de documentación (demo)", cuerpo: "Buenos días:\n\nAdjunto la documentación solicitada.\n\nUn saludo." },
 ];
 
-/** Texto sugerido al autocompletar una solicitud desde el perfil. */
-export function sugerencia(u: UsuarioDemo, tipo: TipoSolicitud): { titulo: string; motivo: string } {
-  const quien = `${u.empleo} ${nombreCompleto(u)} (${u.identificador}), de ${u.unidad}`;
+/** Texto que llega ya escrito. Si solo la persona sabe el motivo, se deja en blanco. */
+export function sugerencia(tipo: TipoSolicitud): { titulo: string; motivo: string } {
   const textos: Record<TipoSolicitud, { titulo: string; motivo: string }> = {
-    permiso: { titulo: "Permiso por asunto particular", motivo: `${quien}, solicita un permiso por un asunto particular (demo).` },
-    vacaciones: { titulo: "Vacaciones", motivo: `${quien}, solicita el disfrute de vacaciones en las fechas indicadas.` },
-    incidencia: { titulo: "Comunicación de incidencia", motivo: `${quien}, comunica la siguiente incidencia (demo): ` },
-    administrativa: { titulo: "Solicitud administrativa", motivo: `${quien}, con régimen «${u.regimen}», solicita la siguiente gestión (demo): ` },
+    permiso: { titulo: "Permiso", motivo: "Solicito un permiso por un asunto particular en las fechas indicadas." },
+    vacaciones: { titulo: "Vacaciones", motivo: "Solicito vacaciones en las fechas indicadas." },
+    incidencia: { titulo: "Incidencia", motivo: "" },
+    administrativa: { titulo: "Gestión administrativa", motivo: "" },
   };
   return textos[tipo];
 }

@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/comunes/basicos";
 import { useAhora } from "@/components/comunes/hooks";
-import { ESTADOS_JORNADA, MARCAS, UBICACION_FICTICIA } from "@/data/catalogos";
+import { MARCAS, UBICACION_FICTICIA } from "@/data/catalogos";
 import { fichar } from "@/lib/acciones";
 import { aISODia, formatoDia, formatoDuracion, formatoHora } from "@/lib/fechas";
-import { estadoDe, jornadaActual, jornadaOlvidada, minutosEntre, rangoPeriodo } from "@/lib/fichaje";
+import { estadoDe, jornadaActual, jornadaOlvidada, minutosEntre } from "@/lib/fichaje";
 import { cn } from "@/lib/utils";
 import type { EstadoJornada, TipoMarca } from "@/types";
 
@@ -25,24 +25,24 @@ const ACCIONES: Record<EstadoJornada, { principal: TipoMarca; secundaria?: TipoM
 const ICONOS = { entrada: LogIn, pausa: Coffee, reanudar: Play, salida: LogOut };
 
 const TEXTOS: Record<TipoMarca, string> = {
-  entrada: "Fichar entrada",
-  pausa: "Hacer una pausa",
-  reanudar: "Reanudar jornada",
-  salida: "Fichar salida",
+  entrada: "Fichar entrada ahora",
+  pausa: "Empezar una pausa",
+  reanudar: "Volver al trabajo",
+  salida: "Fichar salida ahora",
 };
 
-const CONFIRMACION: Record<TipoMarca, string> = {
-  entrada: "Entrada registrada",
-  pausa: "Pausa iniciada",
-  reanudar: "Jornada reanudada",
-  salida: "Salida registrada",
+const CONFIRMACION: Record<TipoMarca, { titulo: string; detalle: string }> = {
+  entrada: { titulo: "Entrada registrada", detalle: "Cuando termines, pulsa «Fichar salida ahora»." },
+  pausa: { titulo: "Pausa iniciada", detalle: "Al volver, pulsa «Volver al trabajo»." },
+  reanudar: { titulo: "Ya estás trabajando otra vez", detalle: "Cuando termines, pulsa «Fichar salida ahora»." },
+  salida: { titulo: "Salida registrada", detalle: "Tus horas ya están sumadas." },
 };
 
-const FONDO: Record<EstadoJornada, string> = {
-  "sin-iniciar": "bg-card",
-  trabajando: "bg-[#e3efdb]",
-  pausa: "bg-aviso-fondo",
-  finalizada: "bg-secondary",
+const ESTADO_CLARO: Record<EstadoJornada, { titulo: string; fondo: string }> = {
+  "sin-iniciar": { titulo: "Aún no has fichado hoy", fondo: "border-primary bg-card" },
+  trabajando: { titulo: "Estás trabajando", fondo: "border-exito bg-[#dcecd3]" },
+  pausa: { titulo: "Estás en pausa", fondo: "border-aviso bg-aviso-fondo" },
+  finalizada: { titulo: "Has terminado por hoy", fondo: "border-input bg-secondary" },
 };
 
 export function TarjetaJornada() {
@@ -61,8 +61,6 @@ export function TarjetaJornada() {
   const olvidada = jornadaOlvidada(datos.jornadas, usuario.id, ahora);
   const hoy = aISODia(ahora);
   const minutosHoy = minutosEntre(datos.jornadas, usuario.id, hoy, hoy, ahora);
-  const semana = rangoPeriodo("semana", ahora);
-  const minutosSemana = minutosEntre(datos.jornadas, usuario.id, semana.desde, semana.hasta, ahora);
   const { principal, secundaria } = ACCIONES[estado];
 
   async function marcar(tipo: TipoMarca) {
@@ -75,9 +73,11 @@ export function TarjetaJornada() {
       setBloqueado(false);
     }, 1200);
     let resultado: ReturnType<typeof fichar> | undefined;
+    const { titulo, detalle } = CONFIRMACION[tipo];
+    // La salida abre su propio resumen; el resto confirma con un mensaje.
     const ok = await ejecutar(
       (d) => (resultado = fichar(d, usuario, tipo, ajustes)).ops,
-      `${CONFIRMACION[tipo]} a las ${formatoHora(new Date().toISOString())}`,
+      tipo === "salida" ? undefined : { titulo: `${titulo} a las ${formatoHora(new Date().toISOString())}`, detalle },
     );
     if (ok && resultado?.resumen) setSalida({ fecha: resultado.jornada.fecha, ...resultado.resumen });
   }
@@ -86,24 +86,21 @@ export function TarjetaJornada() {
   const IconoSecundario = secundaria ? ICONOS[secundaria] : null;
 
   return (
-    <Card className={cn("gap-4 p-4 sm:p-5", FONDO[estado])}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">
-            Estado de jornada · {formatoDia(hoy, { weekday: "long", day: "numeric", month: "long" })}
+    <Card className={cn("gap-4 border-4 p-4 sm:p-5", ESTADO_CLARO[estado].fondo)}>
+      <div className="text-center">
+        <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">
+          {formatoDia(hoy, { weekday: "long", day: "numeric", month: "long" })}
+        </p>
+        <p className="text-3xl leading-tight font-extrabold text-balance" data-testid="estado-jornada">{ESTADO_CLARO[estado].titulo}</p>
+        <p className="mt-1 text-lg">
+          Hoy llevas <strong className="tabular-nums">{formatoDuracion(minutosHoy)}</strong>
+        </p>
+        {ultimaMarca && (
+          <p className="text-muted-foreground">
+            Último fichaje: {MARCAS[ultimaMarca.tipo].toLowerCase()} a las {formatoHora(ultimaMarca.hora)}
+            {propia && propia.fecha !== hoy && ` (${formatoDia(propia.fecha)})`}
           </p>
-          <p className="text-2xl font-bold" data-testid="estado-jornada">{ESTADOS_JORNADA[estado]}</p>
-          {ultimaMarca && (
-            <p className="text-sm">
-              Último fichaje: {MARCAS[ultimaMarca.tipo].toLowerCase()} a las {formatoHora(ultimaMarca.hora)}
-              {propia && propia.fecha !== hoy && ` (${formatoDia(propia.fecha)})`}
-            </p>
-          )}
-        </div>
-        <div className="sm:text-right">
-          <p className="text-3xl font-bold tabular-nums">{formatoDuracion(minutosHoy)}</p>
-          <p className="text-sm text-muted-foreground">hoy · semana {formatoDuracion(minutosSemana)}</p>
-        </div>
+        )}
       </div>
 
       {olvidada && (
@@ -116,18 +113,24 @@ export function TarjetaJornada() {
         </div>
       )}
 
-      <div className="grid gap-2">
+      {/* Separación amplia para que no se pulse el botón equivocado. */}
+      <div className="grid gap-4">
         <Button
           size="lg"
           disabled={bloqueado}
           data-testid="boton-fichaje"
-          className={cn("h-24 text-2xl font-bold [&_svg:not([class*='size-'])]:size-8", principal === "salida" && "bg-[#7c2d12] hover:bg-[#6a260f]")}
+          variant={estado === "finalizada" ? "outline" : "default"}
+          className={cn(
+            "h-auto min-h-28 flex-col gap-2 py-4 text-2xl font-extrabold whitespace-normal [&_svg:not([class*='size-'])]:size-10",
+            principal === "salida" && "bg-[#7c2d12] hover:bg-[#6a260f]",
+            estado === "finalizada" && "min-h-14 flex-row bg-card text-lg [&_svg:not([class*='size-'])]:size-6",
+          )}
           onClick={() => marcar(principal)}
         >
-          <IconoPrincipal aria-hidden /> {TEXTOS[principal]}
+          <IconoPrincipal aria-hidden /> {estado === "finalizada" ? "Volver a fichar entrada" : TEXTOS[principal]}
         </Button>
         {secundaria && IconoSecundario && (
-          <Button size="lg" variant="outline" disabled={bloqueado} data-testid="boton-fichaje-secundario" className="h-14 bg-card text-lg" onClick={() => marcar(secundaria)}>
+          <Button size="lg" variant="outline" disabled={bloqueado} data-testid="boton-fichaje-secundario" className="h-auto min-h-14 border-2 bg-card py-3 text-lg whitespace-normal" onClick={() => marcar(secundaria)}>
             <IconoSecundario aria-hidden /> {TEXTOS[secundaria]}
           </Button>
         )}
@@ -140,7 +143,7 @@ export function TarjetaJornada() {
       )}
 
       {salida && (
-        <Modal titulo="Salida registrada" descripcion="El resumen horario ya está actualizado." onCerrar={() => setSalida(null)}>
+        <Modal titulo="¡Listo! Salida registrada" descripcion="Tus horas ya están sumadas. Si lo necesitas, puedes sacar un justificante." onCerrar={() => setSalida(null)}>
           <dl className="grid grid-cols-2 gap-3 text-center">
             <div className="rounded-xl bg-secondary p-3">
               <dt className="text-sm text-muted-foreground">Esta jornada</dt>
@@ -152,9 +155,9 @@ export function TarjetaJornada() {
             </div>
           </dl>
           <Button asChild size="lg">
-            <Link href={`/fichaje?justificante=${salida.fecha}`} onClick={() => setSalida(null)}>Generar justificante</Link>
+            <Link href={`/fichaje?justificante=${salida.fecha}`} onClick={() => setSalida(null)}>Ver mi justificante</Link>
           </Button>
-          <Button size="lg" variant="outline" onClick={() => setSalida(null)}>Ahora no</Button>
+          <Button size="lg" variant="outline" onClick={() => setSalida(null)}>Terminar</Button>
         </Modal>
       )}
     </Card>

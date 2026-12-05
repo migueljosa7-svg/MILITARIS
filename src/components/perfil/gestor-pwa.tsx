@@ -77,7 +77,7 @@ export function GestorPWA() {
       )}
       {orden.map((p, i) => (
         <details key={p} open={i === 0} className="rounded-xl border p-3">
-          <summary className="min-h-8 font-semibold">{GUIAS[p].titulo}{i === 0 ? " — tu dispositivo" : ""}</summary>
+          <summary className="font-semibold">{GUIAS[p].titulo}{i === 0 ? " — tu dispositivo" : ""}</summary>
           <ol className="mt-2 list-inside list-decimal space-y-1">{GUIAS[p].pasos.map((x) => <li key={x}>{x}</li>)}</ol>
           <p className="mt-2 text-sm text-muted-foreground">{GUIAS[p].nota}</p>
         </details>

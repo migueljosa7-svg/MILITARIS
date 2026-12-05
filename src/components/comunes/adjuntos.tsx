@@ -31,7 +31,8 @@ export function useSubirDocumentos() {
             userId: usuario.id,
             creadoEn: new Date().toISOString(),
           };
-          if (await ejecutar((d) => guardarDocumento(d, doc), `Guardado: ${doc.nombre}`)) ids.push(doc.id);
+          const mensaje = { titulo: "Documento guardado", detalle: `«${doc.nombre}» ya está en tus documentos.` };
+          if (await ejecutar((d) => guardarDocumento(d, doc), mensaje)) ids.push(doc.id);
         } catch (error) {
           avisar(error instanceof Error ? error.message : "No se pudo leer el archivo.", "error");
         }
@@ -55,12 +56,12 @@ export function BotonesCaptura({
   const camara = useRef<HTMLInputElement>(null);
   const fichero = useRef<HTMLInputElement>(null);
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
       <Button type="button" size="lg" disabled={subiendo} onClick={() => camara.current?.click()}>
-        <Camera aria-hidden /> Escanear
+        <Camera aria-hidden /> Hacer foto
       </Button>
       <Button type="button" size="lg" variant="outline" disabled={subiendo} onClick={() => fichero.current?.click()}>
-        <Upload aria-hidden /> {subiendo ? "Guardando…" : "Subir archivo"}
+        <Upload aria-hidden /> {subiendo ? "Guardando…" : "Elegir archivo"}
       </Button>
       {/* En el móvil abre la cámara; en el ordenador, el selector de archivos. */}
       <input
@@ -107,7 +108,7 @@ export function SelectorAdjuntos({
     .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
 
   return (
-    <fieldset className="grid gap-2">
+    <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <legend className="mb-1 flex items-center gap-2 font-medium">
         <Paperclip className="size-4" aria-hidden /> Adjuntos ({seleccion.length})
       </legend>
@@ -124,7 +125,7 @@ export function SelectorAdjuntos({
           <ul className="max-h-48 overflow-y-auto border-t">
             {propios.map((d) => (
               <li key={d.id}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-accent">
+                <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-accent">
                   <input
                     type="checkbox"
                     className="size-5 shrink-0 accent-primary"

@@ -5,12 +5,14 @@ import { Check, RotateCcw, X } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { buscarUsuario } from "@/data/usuarios";
+import { resuelto } from "@/lib/mensajes";
 import { resolverTramite, type ClaseTramite, type Decision } from "@/lib/acciones";
 import { cn } from "@/lib/utils";
 
 /** Botones de aprobación simulada, usados por el panel del responsable y la demo individual. */
 export function Resolver({ clase, id, actorId }: { clase: ClaseTramite; id: string; actorId: string }) {
-  const { ejecutar } = useSesion();
+  const { datos, ejecutar } = useSesion();
   const [comentario, setComentario] = useState("");
   const [falta, setFalta] = useState(false);
   const campo = useId();
@@ -21,7 +23,9 @@ export function Resolver({ clase, id, actorId }: { clase: ClaseTramite; id: stri
       document.getElementById(campo)?.focus();
       return;
     }
-    void ejecutar((d) => resolverTramite(d, actorId, clase, id, decision, comentario), "Respuesta registrada (simulada)");
+    const tramite = (clase === "solicitud" ? datos.solicitudes : datos.comisiones).find((t) => t.id === id);
+    const quien = buscarUsuario(tramite?.userId)?.nombre ?? "La persona solicitante";
+    void ejecutar((d) => resolverTramite(d, actorId, clase, id, decision, comentario), resuelto(decision, quien));
   }
 
   return (

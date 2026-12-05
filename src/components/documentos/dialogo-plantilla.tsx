@@ -45,7 +45,7 @@ export function DialogoPlantilla({ plantilla, onCerrar }: { plantilla: Plantilla
           origen: "plantilla",
           creadoEn: new Date().toISOString(),
         }),
-      "Documento creado",
+      { titulo: "Documento creado", detalle: "Está en «Mis documentos», listo para adjuntarlo." },
     );
     guardando.current = false;
     if (!ok) return;
