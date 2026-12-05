@@ -68,6 +68,7 @@ export function DialogoCorreccion({ fechaInicial, onCerrar }: { fechaInicial: st
       descripcion={`Si se aprueba, sustituirá los fichajes de ese día. Responde: ${usuario.responsableId ? nombreDe(usuario.responsableId) : "resolución simulada"}.`}
       onCerrar={onCerrar}
       protegido
+      sinGuardar={motivo.trim() !== ""}
     >
       <form onSubmit={enviar} noValidate className="grid gap-3">
         <Campo id="c-fecha" etiqueta="Día" error={err("fecha")}>

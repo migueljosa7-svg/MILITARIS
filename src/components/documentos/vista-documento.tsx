@@ -1,18 +1,21 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useState, type FormEvent } from "react";
-import { Download, Mail, Save, Send, Trash2 } from "lucide-react";
+import { Check, Download, Mail, Plane, Plus, Save, Send, Trash2 } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { BotonConfirmar, Campo, Modal } from "@/components/comunes/basicos";
+import { Opciones } from "@/components/comunes/pasos";
 import { TIPOS_DOCUMENTO } from "@/data/catalogos";
-import { borrarDocumento, guardarDocumento } from "@/lib/acciones";
+import { borrarDocumento, guardarDocumento, vincularDocumento } from "@/lib/acciones";
 import { dataUrlABlob, dataUrlATexto, descargarDocumento, formatoTamano } from "@/lib/archivos";
-import { formatoMomento } from "@/lib/fechas";
+import { formatoMomento, formatoRango } from "@/lib/fechas";
 import type { Documento, TipoDocumento } from "@/types";
+
+const CLASES: TipoDocumento[] = ["justificante", "comision", "solicitud", "otro", "parte"];
+const SUGERIDAS = ["cita", "tren", "hotel", "comida", "ticket"];
 
 export const separarEtiquetas = (s: string) =>
   [...new Set(s.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))].slice(0, 8);
@@ -43,52 +46,142 @@ function Contenido({ doc }: { doc: Documento }) {
   return <pre className="max-h-[45dvh] overflow-auto rounded-lg border bg-card p-3 text-sm break-words whitespace-pre-wrap">{dataUrlATexto(doc.dataUrl)}</pre>;
 }
 
+/** Elegir en qué viaje se usa el documento. */
+function ElegirViaje({ doc, onCerrar, onNuevo }: { doc: Documento; onCerrar: () => void; onNuevo: () => void }) {
+  const { datos, usuario, ejecutar } = useSesion();
+  const viajes = datos.comisiones.filter((c) => c.userId === usuario.id && c.estado !== "aprobada" && c.estado !== "rechazada");
+  return (
+    <Modal titulo="¿En qué viaje?" onCerrar={onCerrar}>
+      <ul className="grid gap-3">
+        {viajes.map((c) => {
+          const ya = c.adjuntos.includes(doc.id);
+          return (
+            <li key={c.id}>
+              <Button
+                variant="outline"
+                disabled={ya}
+                className="h-auto min-h-16 w-full justify-start py-3 text-left whitespace-normal"
+                onClick={async () => {
+                  const ok = await ejecutar((d) => vincularDocumento(d, c.id, doc.id), {
+                    titulo: "Añadido al viaje",
+                    detalle: `Va en «${c.destino || "viaje sin destino"}».`,
+                    accion: { texto: "Ver el viaje", href: `/gestiones?tab=comisiones&ver=${c.id}` },
+                  });
+                  if (ok) onCerrar();
+                }}
+              >
+                <Plane aria-hidden />
+                <span className="min-w-0">
+                  <span className="block font-bold">{c.destino || "Viaje sin destino"}</span>
+                  <span className="block text-sm">{ya ? "Ya está añadido" : formatoRango(c.fechaInicio, c.fechaFin)}</span>
+                </span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <Button size="lg" onClick={onNuevo}><Plus aria-hidden /> Crear un viaje nuevo</Button>
+    </Modal>
+  );
+}
+
 export function VistaDocumento({ doc, onCerrar }: { doc: Documento; onCerrar: () => void }) {
   const { ejecutar } = useSesion();
+  const router = useRouter();
   const [nombre, setNombre] = useState(doc.nombre);
   const [tipo, setTipo] = useState<TipoDocumento>(doc.tipo);
   const [etiquetas, setEtiquetas] = useState(doc.etiquetas.join(", "));
+  const [guardado, setGuardado] = useState(false);
+  const [viaje, setViaje] = useState(false);
+  const puestas = separarEtiquetas(etiquetas);
   const cambiado = nombre !== doc.nombre || tipo !== doc.tipo || etiquetas !== doc.etiquetas.join(", ");
 
-  function guardar(e: FormEvent) {
-    e.preventDefault();
+  async function guardar(clase: TipoDocumento = tipo): Promise<boolean> {
     const limpio = nombre.trim() || doc.nombre;
-    setNombre(limpio);
     const nuevas = separarEtiquetas(etiquetas);
-    setEtiquetas(nuevas.join(", "));
-    void ejecutar((d) => guardarDocumento(d, { ...doc, nombre: limpio, tipo, etiquetas: nuevas }), "Cambios guardados");
+    const ok = await ejecutar((d) => guardarDocumento(d, { ...doc, nombre: limpio, tipo: clase, etiquetas: nuevas }), {
+      titulo: "Cambios guardados",
+      detalle: `Clasificado como «${TIPOS_DOCUMENTO[clase]}».`,
+    });
+    if (ok) {
+      setNombre(limpio);
+      setTipo(clase);
+      setEtiquetas(nuevas.join(", "));
+      setGuardado(true);
+    }
+    return ok;
   }
 
+  /** Antes de saltar a otra pantalla se guardan los cambios, para no perderlos. */
+  async function irA(ruta: string, clase: TipoDocumento = tipo) {
+    if ((cambiado || clase !== doc.tipo) && !(await guardar(clase))) return;
+    router.push(ruta);
+  }
+
+  const alternar = (e: string) => {
+    setGuardado(false);
+    setEtiquetas((puestas.includes(e) ? puestas.filter((x) => x !== e) : [...puestas, e]).join(", "));
+  };
+
   return (
-    <Modal titulo={doc.nombre} descripcion={`${TIPOS_DOCUMENTO[doc.tipo]} · ${formatoTamano(doc.tamano)} · ${formatoMomento(doc.creadoEn)}`} onCerrar={onCerrar}>
+    <Modal titulo={doc.nombre} descripcion={`${TIPOS_DOCUMENTO[doc.tipo]} · ${formatoTamano(doc.tamano)} · ${formatoMomento(doc.creadoEn)}`} onCerrar={onCerrar} sinGuardar={cambiado} onGuardar={() => guardar()}>
       <Contenido doc={doc} />
-      <div className="grid grid-cols-2 gap-3">
-        <Button asChild><Link href={`/gestiones?tab=solicitudes&nueva=1&tipo=administrativa&doc=${doc.id}`}><Send aria-hidden /> En solicitud</Link></Button>
-        <Button asChild><Link href={`/perfil?tab=comunicaciones&nueva=1&doc=${doc.id}`}><Mail aria-hidden /> En correo</Link></Button>
-        <Button asChild variant="outline"><Link href={`/gestiones?tab=comisiones&nueva=1&doc=${doc.id}`}>En comisión</Link></Button>
-        <Button variant="outline" onClick={() => descargarDocumento(doc)}><Download aria-hidden /> Descargar</Button>
-      </div>
-      <details className="rounded-xl border px-3 pb-1">
-        <summary className="font-semibold">Clasificar y renombrar</summary>
-        <form onSubmit={guardar} className="mt-3 grid gap-3">
-          <Campo id="d-nombre" etiqueta="Nombre"><Input id="d-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
-          <Campo id="d-tipo" etiqueta="Tipo">
-            <NativeSelect id="d-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDocumento)}>
-              {Object.entries(TIPOS_DOCUMENTO).map(([id, t]) => <NativeSelectOption key={id} value={id}>{t}</NativeSelectOption>)}
-            </NativeSelect>
-          </Campo>
-          <Campo id="d-etiquetas" etiqueta="Etiquetas" ayuda="Separadas por comas"><Input id="d-etiquetas" value={etiquetas} onChange={(e) => setEtiquetas(e.target.value)} /></Campo>
-          <Button type="submit" disabled={!cambiado}><Save aria-hidden /> Guardar cambios</Button>
-        </form>
-      </details>
-      <BotonConfirmar
-        confirmar="Pulsa otra vez para eliminar"
-        onConfirmar={async () => {
-          if (await ejecutar((d) => borrarDocumento(d, doc.id), "Documento eliminado")) onCerrar();
+      <Button variant="outline" onClick={() => descargarDocumento(doc)}><Download aria-hidden /> Descargar</Button>
+
+      <form
+        noValidate
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void guardar();
         }}
+        className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t pt-4"
       >
-        <Trash2 aria-hidden /> Eliminar
-      </BotonConfirmar>
+        <Opciones
+          id="d-tipo"
+          etiqueta="¿Qué es este documento?"
+          valor={tipo}
+          onElegir={(t) => { setGuardado(false); setTipo(t); }}
+          opciones={(CLASES.includes(doc.tipo) ? CLASES : [...CLASES, doc.tipo]).map((id) => ({ id, texto: TIPOS_DOCUMENTO[id] }))}
+        />
+        <Campo id="d-nombre" etiqueta="Nombre">
+          <Input id="d-nombre" value={nombre} onChange={(e) => { setGuardado(false); setNombre(e.target.value); }} />
+        </Campo>
+        <Campo id="d-etiquetas" etiqueta="Palabras para encontrarlo (opcional)">
+          <div className="flex flex-wrap gap-2">
+            {SUGERIDAS.map((e) => (
+              <Button key={e} type="button" variant={puestas.includes(e) ? "default" : "outline"} aria-pressed={puestas.includes(e)} className="rounded-full" onClick={() => alternar(e)}>
+                {puestas.includes(e) && <Check aria-hidden />} {e}
+              </Button>
+            ))}
+          </div>
+          <Input id="d-etiquetas" placeholder="Otras, separadas por comas" value={etiquetas} onChange={(e) => { setGuardado(false); setEtiquetas(e.target.value); }} />
+        </Campo>
+        <Button type="submit" size="lg" className={guardado && !cambiado ? "bg-exito hover:bg-exito/90" : ""}>
+          {guardado && !cambiado ? <><Check aria-hidden /> Cambios guardados</> : <><Save aria-hidden /> Guardar cambios</>}
+        </Button>
+        {cambiado && <p role="status" className="text-center font-semibold text-aviso">Todavía no has guardado los cambios.</p>}
+      </form>
+
+      <section className="grid gap-3 border-t pt-4" aria-labelledby="d-usar">
+        <h3 id="d-usar" className="font-bold">Usarlo en…</h3>
+        <Button variant="outline" onClick={() => setViaje(true)}><Plane aria-hidden /> Comisión y dietas</Button>
+        <Button variant="outline" onClick={() => irA(`/gestiones?tab=solicitudes&nueva=1&tipo=administrativa&doc=${doc.id}`)}><Send aria-hidden /> Permiso o solicitud</Button>
+        <Button variant="outline" onClick={() => irA(`/perfil?tab=comunicaciones&nueva=1&doc=${doc.id}`)}><Mail aria-hidden /> Un mensaje</Button>
+      </section>
+
+      <div className="grid border-t pt-4">
+        <BotonConfirmar
+          pregunta={`¿Eliminar «${doc.nombre}»?`}
+          detalle="Se borrará de este móvil y no se puede recuperar."
+          si="Sí, eliminar"
+          onConfirmar={async () => {
+            if (await ejecutar((d) => borrarDocumento(d, doc.id), "Documento eliminado")) onCerrar();
+          }}
+        >
+          <Trash2 aria-hidden /> Eliminar documento
+        </BotonConfirmar>
+      </div>
+      {viaje && <ElegirViaje doc={doc} onCerrar={() => setViaje(false)} onNuevo={() => irA(`/gestiones?tab=comisiones&nueva=1&doc=${doc.id}`, "comision")} />}
     </Modal>
   );
 }

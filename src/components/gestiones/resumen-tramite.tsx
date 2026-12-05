@@ -8,6 +8,7 @@ import { nombreDe } from "@/data/usuarios";
 import type { ClaseTramite } from "@/lib/acciones";
 import { descargarDocumento } from "@/lib/archivos";
 import { calcularComision, euros } from "@/lib/comisiones";
+import { describirUbicacion } from "@/lib/ubicacion";
 import { formatoMomento, formatoRango } from "@/lib/fechas";
 import type { Comision, Solicitud } from "@/types";
 
@@ -38,6 +39,7 @@ export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { cla
       filas.push(["Corrección", `Entrada ${s.correccion.entrada} · Salida ${s.correccion.salida} · Pausa ${s.correccion.pausaMinutos} min`]);
     }
     filas.push(["Fechas", formatoRango(s.fechaInicio, s.fechaFin)], ["Motivo", s.motivo || "—"]);
+    if (s.ubicacion) filas.push(["Ubicación", describirUbicacion(s.ubicacion)]);
   } else {
     const c = tramite as Comision;
     filas.push(

@@ -2,7 +2,7 @@
  * Contratos que separan la aplicación de su implementación actual (todo local, demo).
  * En la Fase 2 se sustituyen las implementaciones en «./index.ts». Ver SECURITY.md.
  */
-import type { Datos, Operacion, RegistroAuditoria, UsuarioDemo } from "@/types";
+import type { Ajustes, Datos, Operacion, RegistroAuditoria, UsuarioDemo } from "@/types";
 import type { Estado, ModoAlmacen } from "../db";
 
 export type Permiso = "panel.ver";
@@ -23,7 +23,7 @@ export interface StorageAdapter {
   /** Limpia y valida los cambios. Lanza un error si alguno no es admisible. */
   preparar(ops: Operacion[]): Operacion[];
   aplicar(ops: Operacion[], resultante: Estado): Promise<void>;
-  restablecer(usuarioActivoId: string | null): Promise<void>;
+  restablecer(usuarioActivoId: string | null, letra?: Ajustes["letra"]): Promise<void>;
   exportar(estado: Estado): string;
   comprobarCopia(contenido: string): void;
   importar(contenido: string): Promise<void>;

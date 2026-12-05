@@ -22,11 +22,21 @@ export interface UsuarioDemo {
 
 export type TipoMarca = "entrada" | "pausa" | "reanudar" | "salida";
 
+/** Ubicación aproximada, capturada solo con permiso y de forma puntual. */
+export interface Ubicacion {
+  lat: number;
+  lon: number;
+  /** Margen de error en metros. */
+  margen: number;
+  tomadaEn: string;
+}
+
 export interface Marca {
   tipo: TipoMarca;
   /** Fecha y hora en formato ISO. */
   hora: string;
-  /** Texto de ubicación SIMULADA. Nunca contiene coordenadas reales. */
+  ubicacion?: Ubicacion;
+  /** Texto inventado de versiones anteriores de la demo. */
   ubicacionSimulada?: string;
 }
 
@@ -80,6 +90,7 @@ export interface Solicitud extends Tramite {
   titulo: string;
   motivo: string;
   correccion?: CorreccionFichaje;
+  ubicacion?: Ubicacion;
 }
 
 export type Transporte = "vehiculo-oficial" | "vehiculo-propio" | "tren" | "avion";
@@ -180,10 +191,13 @@ export interface RegistroAuditoria {
   detalle: string;
 }
 
+export type TamanoLetra = "normal" | "grande" | "muy-grande";
+
 export interface Ajustes {
   usuarioActivoId: string | null;
-  /** Interruptor de demostración: añade una etiqueta de ubicación inventada. */
-  ubicacionSimulada: boolean;
+  /** Guardar la ubicación aproximada al fichar. Desactivado hasta que la persona lo encienda. */
+  ubicacionActivada: boolean;
+  letra: TamanoLetra;
 }
 
 export interface Datos {

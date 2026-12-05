@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { BotonConfirmar, EstadoBadge, Modal, Tarjeta, Vacio } from "@/components/comunes/basicos";
 import { useParametros } from "@/components/comunes/hooks";
+import { BotonesCaptura, useSubirDocumentos } from "@/components/comunes/adjuntos";
 import { ESTADOS_TRAMITE, TIPOS_SOLICITUD } from "@/data/catalogos";
 import { PLANTILLAS } from "@/data/plantillas";
-import { borrarBorrador, guardarTramite, nuevaComision, nuevaSolicitud, type ClaseTramite } from "@/lib/acciones";
+import { borrarBorrador, guardarTramite, nuevaComision, nuevaSolicitud, vincularDocumento, type ClaseTramite } from "@/lib/acciones";
 import { calcularComision, euros } from "@/lib/comisiones";
 import { formatoRango } from "@/lib/fechas";
 import { enviado } from "@/lib/mensajes";
@@ -45,6 +46,26 @@ function Formulario({ clase, id, onCerrar }: { clase: ClaseTramite; id: string |
   );
 }
 
+/** Los tickets suelen aparecer después: se pueden añadir mientras el viaje no esté resuelto. */
+function AnadirJustificante({ comisionId }: { comisionId: string }) {
+  const { ejecutar } = useSesion();
+  const { subir, subiendo, problemas } = useSubirDocumentos();
+  return (
+    <div className="grid gap-2 rounded-xl border p-3">
+      <p className="font-semibold">¿Tienes otro ticket o justificante?</p>
+      <BotonesCaptura
+        subiendo={subiendo}
+        problemas={problemas}
+        onArchivos={async (archivos, origen) => {
+          for (const id of await subir(archivos, { tipo: "comision", etiquetas: [], origen })) {
+            await ejecutar((d) => vincularDocumento(d, comisionId, id), { titulo: "Justificante añadido al viaje", detalle: "Quien lo revise ya puede verlo." });
+          }
+        }}
+      />
+    </div>
+  );
+}
+
 function Detalle({ clase, tramite, onCerrar, onEditar }: { clase: ClaseTramite; tramite: Tramite; onCerrar: () => void; onEditar: () => void }) {
   const { datos, usuario, ejecutar } = useSesion();
   const editable = tramite.estado === "borrador" || tramite.estado === "devuelta";
@@ -73,15 +94,17 @@ function Detalle({ clase, tramite, onCerrar, onEditar }: { clase: ClaseTramite; 
             </Button>
           )}
           <BotonConfirmar
-            confirmar="Pulsa otra vez para borrar"
+            pregunta={`¿Borrar «${titulo}»?`}
+            si="Sí, borrar"
             onConfirmar={async () => {
               if (await ejecutar((d) => borrarBorrador(d, usuario.id, clase, tramite.id), "Borrador borrado")) onCerrar();
             }}
           >
-            Borrar
+            Borrar borrador
           </BotonConfirmar>
         </div>
       )}
+      {clase === "comision" && tramite.estado === "pendiente" && <AnadirJustificante comisionId={tramite.id} />}
       {tramite.estado === "pendiente" && (
         <details className="rounded-xl border border-dashed p-3">
           <summary className="font-semibold">Demo: simular la respuesta del responsable</summary>

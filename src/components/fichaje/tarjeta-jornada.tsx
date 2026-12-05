@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/comunes/basicos";
 import { useAhora } from "@/components/comunes/hooks";
-import { MARCAS, UBICACION_FICTICIA } from "@/data/catalogos";
+import { MARCAS } from "@/data/catalogos";
 import { fichar } from "@/lib/acciones";
 import { aISODia, formatoDia, formatoDuracion, formatoHora } from "@/lib/fechas";
 import { estadoDe, jornadaActual, jornadaOlvidada, minutosEntre } from "@/lib/fichaje";
 import { cn } from "@/lib/utils";
+import { LineaUbicacion, useUbicacionAlFichar } from "./ubicacion";
 import type { EstadoJornada, TipoMarca } from "@/types";
 
 const ACCIONES: Record<EstadoJornada, { principal: TipoMarca; secundaria?: TipoMarca }> = {
@@ -46,7 +47,8 @@ const ESTADO_CLARO: Record<EstadoJornada, { titulo: string; fondo: string }> = {
 };
 
 export function TarjetaJornada() {
-  const { datos, usuario, ajustes, ejecutar } = useSesion();
+  const { datos, usuario, ajustes, ejecutar, cambiarAjustes } = useSesion();
+  const ubicacion = useUbicacionAlFichar();
   const reloj = useAhora(10_000);
   const [bloqueado, setBloqueado] = useState(false);
   const enCurso = useRef(false);
@@ -76,10 +78,12 @@ export function TarjetaJornada() {
     const { titulo, detalle } = CONFIRMACION[tipo];
     // La salida abre su propio resumen; el resto confirma con un mensaje.
     const ok = await ejecutar(
-      (d) => (resultado = fichar(d, usuario, tipo, ajustes)).ops,
+      (d) => (resultado = fichar(d, usuario, tipo)).ops,
       tipo === "salida" ? undefined : { titulo: `${titulo} a las ${formatoHora(new Date().toISOString())}`, detalle },
     );
-    if (ok && resultado?.resumen) setSalida({ fecha: resultado.jornada.fecha, ...resultado.resumen });
+    if (!ok || !resultado) return;
+    if (resultado.resumen) setSalida({ fecha: resultado.jornada.fecha, ...resultado.resumen });
+    void ubicacion.capturar(resultado.jornada.id, resultado.marca.hora);
   }
 
   const IconoPrincipal = ICONOS[principal];
@@ -136,10 +140,21 @@ export function TarjetaJornada() {
         )}
       </div>
 
-      {ajustes.ubicacionSimulada && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <MapPin className="size-4 shrink-0" aria-hidden /> {UBICACION_FICTICIA}
-        </p>
+      <LineaUbicacion estado={ubicacion.estado} />
+      {ajustes.ubicacionActivada && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2"><MapPin className="size-5 shrink-0" aria-hidden /> Ubicación al fichar: activada</p>
+          <Button
+            variant="outline"
+            className="bg-card"
+            onClick={() => {
+              cambiarAjustes({ ubicacionActivada: false });
+              ubicacion.limpiar();
+            }}
+          >
+            Desactivar
+          </Button>
+        </div>
       )}
 
       {salida && (
@@ -154,6 +169,7 @@ export function TarjetaJornada() {
               <dd className="text-xl font-bold">{formatoDuracion(salida.semana)}</dd>
             </div>
           </dl>
+          <LineaUbicacion estado={ubicacion.estado} />
           <Button asChild size="lg">
             <Link href={`/fichaje?justificante=${salida.fecha}`} onClick={() => setSalida(null)}>Ver mi justificante</Link>
           </Button>

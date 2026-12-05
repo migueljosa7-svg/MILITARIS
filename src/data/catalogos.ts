@@ -48,11 +48,11 @@ export const MARCAS: Record<TipoMarca, string> = {
 
 export const TIPOS_DOCUMENTO: Record<TipoDocumento, string> = {
   justificante: "Justificante",
-  solicitud: "Solicitud",
-  comision: "Comisión / dietas",
+  solicitud: "Permiso o solicitud",
+  comision: "Comisión y dietas",
   parte: "Parte de incidencia",
   personal: "Personal",
-  otro: "Otro",
+  otro: "General",
 };
 
 export const TIPOS_EVENTO: Record<TipoEvento, string> = {
@@ -80,8 +80,6 @@ export const TRANSPORTES: Record<Transporte, string> = {
 
 /** Importes INVENTADOS: sirven solo para ilustrar el cálculo. */
 export const TARIFAS_DEMO = { manutencionDia: 30, alojamientoNoche: 60, kilometro: 0.2 };
-
-export const UBICACION_FICTICIA = "Ubicación simulada: Base de Pruebas «El Roble» (sin GPS)";
 
 export const CONTACTOS: Contacto[] = [
   { id: "c-personal", nombre: "Oficina de Personal (ficticia)", email: "personal@militaris.invalid" },

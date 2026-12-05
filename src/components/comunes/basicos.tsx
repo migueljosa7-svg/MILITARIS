@@ -95,6 +95,8 @@ export function Modal({
   descripcion,
   onCerrar,
   protegido,
+  sinGuardar,
+  onGuardar,
   children,
 }: {
   titulo: string;
@@ -102,54 +104,106 @@ export function Modal({
   onCerrar: () => void;
   /** En formularios: un toque fuera no cierra ni pierde lo escrito. */
   protegido?: boolean;
+  /** Hay cambios sin guardar: al cerrar se pregunta antes. */
+  sinGuardar?: boolean;
+  /** Si se indica, la pregunta ofrece guardar. Devuelve false si no se pudo. */
+  onGuardar?: () => Promise<boolean>;
   children: ReactNode;
 }) {
+  const [preguntar, setPreguntar] = useState(false);
+  const cerrar = () => (sinGuardar ? setPreguntar(true) : onCerrar());
   return (
-    <Dialog open onOpenChange={(abierto) => !abierto && onCerrar()}>
+    <Dialog open onOpenChange={(abierto) => !abierto && cerrar()}>
       <DialogContent
         onInteractOutside={(e) => {
           // Tocar el mensaje de confirmación nunca cierra el diálogo.
-          if (protegido || (e.target as Element | null)?.closest?.("[data-aviso]")) e.preventDefault();
+          if (protegido || sinGuardar || (e.target as Element | null)?.closest?.("[data-aviso]")) e.preventDefault();
         }}
         {...(descripcion ? {} : { "aria-describedby": undefined })}
       >
         <DialogHeader>
-          <DialogTitle className="text-xl leading-snug">{titulo}</DialogTitle>
+          <DialogTitle className="text-xl leading-snug break-words">{titulo}</DialogTitle>
           {descripcion && <DialogDescription className="text-base">{descripcion}</DialogDescription>}
         </DialogHeader>
         {children}
+        {preguntar && (
+          <Pregunta titulo="Tienes cambios sin guardar" detalle="Si sales ahora, se perderá lo que has escrito." onCerrar={() => setPreguntar(false)}>
+            <Button size="lg" onClick={() => setPreguntar(false)}>Seguir aquí</Button>
+            {onGuardar && (
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={async () => {
+                  setPreguntar(false);
+                  if (await onGuardar()) onCerrar();
+                }}
+              >
+                Guardar y salir
+              </Button>
+            )}
+            <Button variant="ghost" className="text-destructive" onClick={onCerrar}>Salir sin guardar</Button>
+          </Pregunta>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** Botón que pide una segunda pulsación antes de una acción irreversible. */
+function Pregunta({ titulo, detalle, onCerrar, children }: { titulo: string; detalle?: string; onCerrar: () => void; children: ReactNode }) {
+  return (
+    <Dialog open onOpenChange={(abierto) => !abierto && onCerrar()}>
+      <DialogContent {...(detalle ? {} : { "aria-describedby": undefined })} data-testid="pregunta">
+        <DialogHeader>
+          <DialogTitle className="text-xl leading-snug break-words">{titulo}</DialogTitle>
+          {detalle && <DialogDescription className="text-base">{detalle}</DialogDescription>}
+        </DialogHeader>
+        <div className="grid gap-4">{children}</div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Antes de borrar algo se pregunta con palabras claras; lo seguro va primero. */
 export function BotonConfirmar({
   children,
-  confirmar,
+  pregunta,
+  detalle = "No se puede deshacer.",
+  si,
   onConfirmar,
   className,
+  etiqueta,
 }: {
   children: ReactNode;
-  confirmar: string;
+  pregunta: string;
+  detalle?: string;
+  si: string;
   onConfirmar: () => void;
   className?: string;
+  etiqueta?: string;
 }) {
-  const [armado, setArmado] = useState(false);
+  const [abierta, setAbierta] = useState(false);
   return (
-    <Button
-      type="button"
-      variant={armado ? "destructive" : "outline"}
-      className={className}
-      onClick={() => {
-        if (!armado) return setArmado(true);
-        setArmado(false);
-        onConfirmar();
-      }}
-      onBlur={() => setArmado(false)}
-    >
-      {armado ? confirmar : children}
-    </Button>
+    <>
+      <Button type="button" variant="outline" className={cn("text-destructive", className)} aria-label={etiqueta} onClick={() => setAbierta(true)}>
+        {children}
+      </Button>
+      {abierta && (
+        <Pregunta titulo={pregunta} detalle={detalle} onCerrar={() => setAbierta(false)}>
+          <Button size="lg" onClick={() => setAbierta(false)}>No, dejarlo como está</Button>
+          <Button
+            size="lg"
+            variant="destructive"
+            className="mt-2"
+            onClick={() => {
+              setAbierta(false);
+              onConfirmar();
+            }}
+          >
+            {si}
+          </Button>
+        </Pregunta>
+      )}
+    </>
   );
 }
 

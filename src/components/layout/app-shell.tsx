@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Bell, CheckCircle2, Info, ShieldCheck, WifiOff, X } from "lucide-react";
-import { useApp } from "@/components/store/app-store";
+import { useApp, useAviso } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { bandejaDe } from "@/lib/acciones";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,8 @@ function useConexion() {
 }
 
 function Avisos() {
-  const { aviso, cerrarAviso } = useApp();
+  const { cerrarAviso } = useApp();
+  const aviso = useAviso();
   const error = aviso?.tipo === "error";
   return (
     <div aria-live="polite" className="zona-avisos pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-3">
@@ -71,11 +72,11 @@ function Cabecera() {
   return (
     <header className="sticky top-0 z-30 border-b bg-primary pt-[env(safe-area-inset-top)] text-primary-foreground">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
-        <Link href="/" className="flex min-h-12 items-center gap-2 font-bold tracking-wide">
+        <Link href="/" className="flex min-h-12 min-w-0 items-center gap-2 font-bold tracking-wide">
           <ShieldCheck className="size-6" aria-hidden />
-          <span>MILITARIS</span>
+          <span className="truncate max-[359px]:text-[length:min(1rem,5vw)] max-[359px]:tracking-normal">MILITARIS</span>
         </Link>
-        <span className="rounded-full bg-aviso-fondo px-2 py-0.5 text-xs font-bold text-aviso">DEMO</span>
+        <span className="rounded-full bg-aviso-fondo px-2 py-0.5 text-xs font-bold text-aviso max-[359px]:hidden">DEMO</span>
         <div className="ml-auto flex items-center gap-1">
           <Button asChild variant="ghost" size="icon" className="relative hover:bg-white/15 hover:text-white">
             <Link href="/gestiones?tab=bandeja&filtro=notificacion" aria-label={`Notificaciones: ${sinLeer} sin leer`}>
@@ -123,7 +124,7 @@ function Bienvenida() {
         <p className="text-muted-foreground">Tus gestiones, en pocos pasos.</p>
       </div>
       <p className="rounded-xl bg-aviso-fondo p-3 text-sm text-aviso">
-        <strong>{AVISO_DEMO}.</strong> No hay conexión con sistemas oficiales y no se usa tu ubicación.
+        <strong>{AVISO_DEMO}.</strong> No hay conexión con sistemas oficiales. Tu ubicación solo se usa si tú la activas.
       </p>
       <h2 className="text-lg font-semibold">¿Con qué perfil quieres entrar?</h2>
       <ListaPerfiles />
@@ -163,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main className="min-w-0 flex-1 space-y-4 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
             {modo === "memoria" && (
               <p className="rounded-xl bg-aviso-fondo p-3 text-aviso" role="alert">
-                Tu navegador no permite guardar datos (¿modo privado?). Los cambios se perderán al cerrar.
+                Ahora mismo no se puede guardar en este móvil (¿ventana privada?). Si cierras, perderás los cambios.
               </p>
             )}
             {!enLinea && (

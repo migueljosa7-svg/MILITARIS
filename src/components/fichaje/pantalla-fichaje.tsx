@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { FileCheck2, PencilLine, TriangleAlert } from "lucide-react";
+import { FileCheck2, PencilLine, Trash2, TriangleAlert } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,9 @@ import { Input } from "@/components/ui/input";
 import { EstadoBadge, Tarjeta, Titulo, Vacio } from "@/components/comunes/basicos";
 import { useAhora, useParametros } from "@/components/comunes/hooks";
 import { MARCAS } from "@/data/catalogos";
+import { borrarUbicaciones } from "@/lib/acciones";
+import { describirUbicacion } from "@/lib/ubicacion";
+import { TarjetaUbicacion } from "./ubicacion";
 import { aISODia, esDiaValido, formatoDia, formatoDuracion, formatoHora } from "@/lib/fechas";
 import { estadoDe, jornadasDe, minutosDe, minutosEntre, rangoPeriodo, resumenSemana, type Periodo } from "@/lib/fichaje";
 import { TarjetaJornada } from "./tarjeta-jornada";
@@ -66,7 +69,7 @@ function Resumen({ onJustificante }: { onJustificante: (p: Periodo) => void }) {
 }
 
 function Historial() {
-  const { datos, usuario } = useSesion();
+  const { datos, usuario, ejecutar } = useSesion();
   const { fijar } = useParametros();
   const ahora = useAhora(30_000);
   const [filtro, setFiltro] = useState<Filtro>("semana");
@@ -127,10 +130,24 @@ function Historial() {
                   <span className="font-bold tabular-nums">{formatoDuracion(m.trabajados)}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">{j.marcas.map((x) => `${MARCAS[x.tipo]} ${formatoHora(x.hora)}`).join(" · ")}</p>
+                {j.marcas.some((x) => x.ubicacion || x.ubicacionSimulada) && (
+                  <details className="rounded-lg border px-3">
+                    <summary className="font-medium">Ver ubicación guardada</summary>
+                    <ul className="grid gap-1 pb-2 text-sm">
+                      {j.marcas.filter((x) => x.ubicacion).map((x) => <li key={x.hora}><strong>{MARCAS[x.tipo]}:</strong> {describirUbicacion(x.ubicacion!)}</li>)}
+                      {j.marcas.some((x) => x.ubicacionSimulada) && <li>Texto de ejemplo de una versión anterior.</li>}
+                    </ul>
+                  </details>
+                )}
+                {j.marcas.some((x) => x.ubicacion || x.ubicacionSimulada) && (
+                  <Button variant="outline" size="sm" className="text-destructive" onClick={() => ejecutar((d) => borrarUbicaciones(d, usuario.id, j.id), "Ubicación borrada")}>
+                    <Trash2 aria-hidden /> Borrar ubicación
+                  </Button>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   {j.corregida && <Badge variant="secondary">Corregida</Badge>}
                   {abierta && <Badge className="bg-aviso-fondo text-aviso">{j.fecha === aISODia(ahora) ? "En curso" : "Sin cerrar"}</Badge>}
-                  {j.marcas.some((x) => x.ubicacionSimulada) && <Badge variant="outline">Ubicación simulada</Badge>}
+                  {j.marcas.some((x) => x.ubicacion || x.ubicacionSimulada) && <Badge variant="outline">Con ubicación</Badge>}
                   <span className="ml-auto flex flex-wrap gap-3">
                     <Button variant="ghost" size="sm" onClick={() => fijar({ corregir: j.fecha })}><PencilLine aria-hidden /> Corregir</Button>
                     <Button variant="ghost" size="sm" onClick={() => fijar({ justificante: j.fecha })}><FileCheck2 aria-hidden /> Justificante</Button>
@@ -188,6 +205,7 @@ export function PantallaFichaje() {
               </ul>
             )}
           </Tarjeta>
+          <TarjetaUbicacion />
         </div>
         <Resumen
           onJustificante={(p) => {

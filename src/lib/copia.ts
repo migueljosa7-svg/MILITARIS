@@ -1,21 +1,21 @@
 /** Validación de las copias JSON antes de importarlas: nada se escribe si algo no cuadra. */
-import type { Estado } from "./db";
+import { normalizarAjustes, type Estado } from "./db";
 import { buscarUsuario } from "@/data/usuarios";
 import { esObjeto, ESQUEMAS, lista } from "./security/esquemas";
 import { sanear } from "./security/sanitizar";
 
-export const TAMANO_MAXIMO_COPIA = 60 * 1024 * 1024;
+export const TAMANO_MAXIMO_COPIA = 80 * 1024 * 1024;
 
 export function validarCopia(contenido: string): Estado {
-  if (contenido.length > TAMANO_MAXIMO_COPIA) throw new Error("El archivo es demasiado grande para la demo.");
+  if (contenido.length > TAMANO_MAXIMO_COPIA) throw new Error("Ese archivo es demasiado grande para ser una copia de MILITARIS.");
   let json: unknown;
   try {
     json = JSON.parse(contenido);
   } catch {
-    throw new Error("El archivo no es un JSON válido.");
+    throw new Error("Ese archivo no es una copia de MILITARIS. Elige el que guardaste con «Guardar una copia».");
   }
   if (!esObjeto(json) || json.app !== "MILITARIS-DEMO" || json.version !== 1 || !esObjeto(json.datos)) {
-    throw new Error("El archivo no es una copia de MILITARIS (demo).");
+    throw new Error("Ese archivo no es una copia de MILITARIS. Elige el que guardaste con «Guardar una copia».");
   }
   const origen = json.datos;
   // Solo se copian las colecciones conocidas; cualquier otra clave se descarta.
@@ -24,18 +24,15 @@ export function validarCopia(contenido: string): Estado {
       const elementos = sanear(origen[coleccion]);
       const idsUnicos = Array.isArray(elementos) && new Set(elementos.map((e) => (esObjeto(e) ? e.id : e))).size === elementos.length;
       if (!lista(regla)(elementos) || !idsUnicos) {
-        throw new Error(`La copia tiene datos incorrectos en «${coleccion}». No se ha cambiado nada.`);
+        throw new Error(`La copia está dañada o modificada (apartado «${coleccion}»). No se ha cambiado nada.`);
       }
       return [coleccion, elementos];
     }),
   ) as unknown as Estado["datos"];
-  const ajustes = esObjeto(json.ajustes) ? json.ajustes : {};
-  const activo = typeof ajustes.usuarioActivoId === "string" ? ajustes.usuarioActivoId : null;
+  const ajustes = normalizarAjustes(json.ajustes);
   return {
     datos,
-    ajustes: {
-      usuarioActivoId: buscarUsuario(activo)?.id ?? null,
-      ubicacionSimulada: ajustes.ubicacionSimulada === true,
-    },
+    // Una copia nunca enciende la ubicación: el permiso lo da cada persona en su móvil.
+    ajustes: { ...ajustes, usuarioActivoId: buscarUsuario(ajustes.usuarioActivoId)?.id ?? null, ubicacionActivada: false },
   };
 }

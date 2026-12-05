@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Campo, conError, Modal } from "@/components/comunes/basicos";
+import { CampoImporte } from "@/components/comunes/importe";
 import { CabeceraPaso, Opciones } from "@/components/comunes/pasos";
 import { SelectorAdjuntos } from "@/components/comunes/adjuntos";
 import { TRANSPORTES } from "@/data/catalogos";
@@ -43,7 +44,8 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
   const errores: ErroresCampos = Object.fromEntries(Object.entries(todos).filter(([k]) => (PASO_DE[k] ?? 3) <= comprobado));
   const enPantalla = Object.keys(errores).filter((k) => PASO_DE[k] === paso);
   const cambiar = (x: Partial<Comision>) => setC((a) => ({ ...a, ...x }));
-  const numero = (v: string) => (v === "" ? 0 : Number(v));
+  const [inicialJson] = useState(() => JSON.stringify(inicial));
+  const sinGuardar = JSON.stringify(c) !== inicialJson;
   const enfocar = (campo: string) => setTimeout(() => document.getElementById(`k-${campo}`)?.focus(), 0);
 
   function rellenarEjemplo() {
@@ -65,23 +67,25 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
     setPaso((paso + 1) as Paso);
   }
 
-  async function guardar(enviar: boolean) {
+  async function guardar(enviar: boolean): Promise<boolean> {
     if (enviar) {
       setComprobado(3);
       const fallo = Object.keys(todos)[0];
       if (fallo) {
         setPaso(primerPaso(todos));
-        return enfocar(fallo);
+        enfocar(fallo);
+        return false;
       }
     }
     setGuardando(true);
     const ok = await ejecutar((d) => guardarTramite(d, usuario, "comision", c, enviar), enviar ? enviado("comision", !!c.responsableId) : GUARDADO_PARA_LUEGO);
     setGuardando(false);
     if (ok) onCerrar();
+    return ok;
   }
 
   return (
-    <Modal titulo={existe ? "Terminar tu viaje" : "Preparar un viaje y dietas"} onCerrar={onCerrar} protegido>
+    <Modal titulo={existe ? "Terminar tu viaje" : "Preparar un viaje y dietas"} onCerrar={onCerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
       <form noValidate className="grid grid-cols-[minmax(0,1fr)] gap-5" onSubmit={(e: FormEvent) => { e.preventDefault(); if (paso < 3) continuar(); else void guardar(true); }}>
         <CabeceraPaso paso={paso} total={3} titulo={TITULOS[paso]} />
         {enPantalla.length > 0 && (
@@ -130,13 +134,13 @@ export function FormComision({ inicial, revisar, onCerrar }: { inicial: Comision
             />
             {c.transporte === "vehiculo-propio" && (
               <Campo id="k-kilometros" etiqueta="Kilómetros (ida y vuelta)" error={errores.kilometros}>
-                <Input {...conError("k-kilometros", errores.kilometros)} type="number" inputMode="numeric" min={0} value={c.kilometros || ""} onChange={(e) => cambiar({ kilometros: numero(e.target.value) })} />
+                <CampoImporte id="k-kilometros" error={errores.kilometros} valor={c.kilometros} onValor={(n) => cambiar({ kilometros: n })} />
               </Campo>
             )}
             <label className="flex min-h-14 items-center justify-between gap-3 rounded-xl border px-3">Necesito dormir fuera<Switch checked={c.alojamiento} onCheckedChange={(v) => cambiar({ alojamiento: v })} /></label>
             <label className="flex min-h-14 items-center justify-between gap-3 rounded-xl border px-3">Pido dietas de comida<Switch checked={c.manutencion} onCheckedChange={(v) => cambiar({ manutencion: v })} /></label>
             <Campo id="k-otrosGastos" etiqueta="Otros gastos en euros (si los hay)" error={errores.otrosGastos}>
-              <Input {...conError("k-otrosGastos", errores.otrosGastos)} type="number" inputMode="decimal" min={0} step="0.01" value={c.otrosGastos || ""} onChange={(e) => cambiar({ otrosGastos: numero(e.target.value) })} />
+              <CampoImporte id="k-otrosGastos" error={errores.otrosGastos} valor={c.otrosGastos} onValor={(n) => cambiar({ otrosGastos: n })} />
             </Campo>
           </>
         )}

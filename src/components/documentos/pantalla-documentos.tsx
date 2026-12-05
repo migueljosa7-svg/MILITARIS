@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileCheck2, FileImage, FileText, FileType2, LayoutTemplate, Receipt, Search, TriangleAlert } from "lucide-react";
+import { ClipboardList, FileCheck2, FileImage, FileText, FileType2, LayoutTemplate, Receipt, Search } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,13 +22,13 @@ import { separarEtiquetas, VistaDocumento } from "./vista-documento";
 
 const CLASES: { id: TipoDocumento; texto: string; icono: React.ReactNode }[] = [
   { id: "justificante", texto: "Justificante", icono: <FileCheck2 aria-hidden /> },
-  { id: "comision", texto: "Viaje o ticket", icono: <Receipt aria-hidden /> },
-  { id: "parte", texto: "Parte", icono: <TriangleAlert aria-hidden /> },
-  { id: "otro", texto: "Otra cosa", icono: <FileText aria-hidden /> },
+  { id: "comision", texto: "Comisión y dietas", icono: <Receipt aria-hidden /> },
+  { id: "solicitud", texto: "Permiso o solicitud", icono: <ClipboardList aria-hidden /> },
+  { id: "otro", texto: "General", icono: <FileText aria-hidden /> },
 ];
 
 function Subida({ onSubido }: { onSubido: (ids: string[]) => void }) {
-  const { subir, subiendo } = useSubirDocumentos();
+  const { subir, subiendo, problemas } = useSubirDocumentos();
   const [tipo, setTipo] = useState<TipoDocumento>("justificante");
   const [etiquetas, setEtiquetas] = useState("");
   return (
@@ -38,12 +38,12 @@ function Subida({ onSubido }: { onSubido: (ids: string[]) => void }) {
         <p className="font-semibold">Paso 2: Haz una foto o elige el archivo</p>
         <BotonesCaptura
           subiendo={subiendo}
+          problemas={problemas}
           onArchivos={async (archivos, origen) => {
             const ids = await subir(archivos, { tipo, etiquetas: separarEtiquetas(etiquetas), origen });
-            if (ids.length) {
-              setEtiquetas("");
-              onSubido(ids);
-            }
+            if (ids.length) setEtiquetas("");
+            // Si algo ha fallado, se queda aquí para que se lea la explicación.
+            if (ids.length && ids.length === archivos.length) onSubido(ids);
           }}
         />
       </div>
@@ -51,7 +51,7 @@ function Subida({ onSubido }: { onSubido: (ids: string[]) => void }) {
         <summary className="font-semibold">Añadir palabras para encontrarlo (opcional)</summary>
         <Input aria-label="Etiquetas separadas por comas" className="mb-3" maxLength={200} placeholder="cita, tren…" value={etiquetas} onChange={(e) => setEtiquetas(e.target.value)} />
       </details>
-      <p className="text-sm text-muted-foreground">Fotos, PDF o texto de hasta 4 MB. Se quedan en este dispositivo. No uses documentos reales.</p>
+      <p className="text-sm text-muted-foreground">Valen fotos y PDF (hasta 8 MB). Se quedan en este móvil. No uses documentos reales.</p>
     </div>
   );
 }
@@ -75,27 +75,12 @@ export function PantallaDocumentos() {
           <Tarjeta titulo="Añadir documento">
             <Subida onSubido={(ids) => fijar({ ver: ids[0], accion: null })} />
           </Tarjeta>
-          <Tarjeta titulo="Escritos ya preparados">
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {PLANTILLAS.map((p) => (
-                <li key={p.id}>
-                  <button type="button" onClick={() => fijar({ plantilla: p.id, accion: null })} className="flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left hover:bg-accent">
-                    <LayoutTemplate className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-                    <span>
-                      <span className="block font-semibold">{p.nombre}</span>
-                      <span className="block text-sm text-muted-foreground">{p.descripcion}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Tarjeta>
         </div>
 
         <Tarjeta titulo={`Mis documentos (${propios.length})`}>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input type="search" aria-label="Buscar documentos" placeholder="Buscar por nombre o etiqueta" className="pl-10" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+            <Input type="search" aria-label="Buscar documentos" placeholder="Buscar…" className="pl-10" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
           </div>
           <NativeSelect aria-label="Filtrar por tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
             <NativeSelectOption value="todos">Todos los tipos</NativeSelectOption>
@@ -127,6 +112,26 @@ export function PantallaDocumentos() {
             </ul>
           )}
         </Tarjeta>
+        <details className="rounded-xl border bg-card px-4 lg:col-start-1" open={accion === "plantillas"}>
+          <summary className="text-lg font-semibold">Escritos ya preparados</summary>
+          <div className="pb-4">
+          <>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {PLANTILLAS.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => fijar({ plantilla: p.id, accion: null })} className="flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left hover:bg-accent">
+                    <LayoutTemplate className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                    <span>
+                      <span className="block font-semibold">{p.nombre}</span>
+                      <span className="block text-sm text-muted-foreground">{p.descripcion}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+          </div>
+        </details>
       </div>
 
       {accion === "subir" && (

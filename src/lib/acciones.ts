@@ -4,7 +4,6 @@
  * que se guardan juntos en una sola transacción.
  */
 import type {
-  Ajustes,
   Comision,
   Comunicacion,
   CorreccionFichaje,
@@ -18,10 +17,11 @@ import type {
   Operacion,
   Solicitud,
   TipoMarca,
+  Ubicacion,
   UsuarioDemo,
 } from "@/types";
 import { auditoria, auth } from "./adapters";
-import { ESTADOS_TRAMITE, MARCAS, TIPOS_SOLICITUD, UBICACION_FICTICIA } from "@/data/catalogos";
+import { ESTADOS_TRAMITE, MARCAS, TIPOS_SOLICITUD } from "@/data/catalogos";
 import { buscarUsuario, nombreCompleto, nombreDe } from "@/data/usuarios";
 import { aISODia, combinar, formatoDia, formatoDuracion, formatoHora, formatoRango } from "./fechas";
 import { estadoDe, jornadaActual, minutosDe, minutosEntre, rangoPeriodo, TRANSICIONES } from "./fichaje";
@@ -54,17 +54,14 @@ function borrarBandejaDe(datos: Datos, refId: string): Operacion[] {
 
 /* ───────── Fichaje ───────── */
 
-export function fichar(datos: Datos, usuario: UsuarioDemo, tipo: TipoMarca, ajustes: Ajustes) {
+export function fichar(datos: Datos, usuario: UsuarioDemo, tipo: TipoMarca) {
   const ahora = new Date();
   const actual = jornadaActual(datos.jornadas, usuario.id, ahora);
   if (!TRANSICIONES[estadoDe(actual)].includes(tipo)) {
-    throw new Error("Ese fichaje ya no corresponde a tu estado actual.");
+    throw new Error("Ese fichaje ya estaba hecho. Mira el estado de arriba y pulsa el botón que aparece.");
   }
-  const marca: Marca = {
-    tipo,
-    hora: ahora.toISOString(),
-    ...(ajustes.ubicacionSimulada ? { ubicacionSimulada: UBICACION_FICTICIA } : {}),
-  };
+  // El fichaje se guarda al instante; la ubicación, si está activada, se añade después.
+  const marca: Marca = { tipo, hora: ahora.toISOString() };
   const jornada: Jornada =
     tipo === "entrada" || !actual
       ? { id: nuevoId("j"), userId: usuario.id, fecha: aISODia(ahora), marcas: [marca] }
@@ -94,7 +91,45 @@ export function fichar(datos: Datos, usuario: UsuarioDemo, tipo: TipoMarca, ajus
       }),
     );
   }
-  return { ops, jornada, resumen };
+  return { ops, jornada, marca, resumen };
+}
+
+/* ───────── Ubicación ───────── */
+
+export function adjuntarUbicacion(datos: Datos, jornadaId: string, hora: string, ubicacion: Ubicacion): Operacion[] {
+  const jornada = datos.jornadas.find((j) => j.id === jornadaId);
+  if (!jornada?.marcas.some((m) => m.hora === hora)) throw new Error("Ese fichaje ya no existe, así que no se guarda la ubicación.");
+  return [
+    { accion: "guardar", coleccion: "jornadas", item: { ...jornada, marcas: jornada.marcas.map((m) => (m.hora === hora ? { ...m, ubicacion } : m)) } },
+    ...auditoria.registrar(jornada.userId, "Ubicación añadida a un fichaje", formatoDia(jornada.fecha)),
+  ];
+}
+
+const sinUbicacion = <T extends object>(x: T): T => {
+  const copia = { ...x } as T & { ubicacion?: unknown; ubicacionSimulada?: unknown };
+  delete copia.ubicacion;
+  delete copia.ubicacionSimulada;
+  return copia;
+};
+
+const conUbicacion = (j: Jornada) => j.marcas.some((m) => m.ubicacion || m.ubicacionSimulada);
+
+export function contarUbicaciones(datos: Datos, userId: string): number {
+  return (
+    datos.jornadas.filter((j) => j.userId === userId).reduce((n, j) => n + j.marcas.filter((m) => m.ubicacion || m.ubicacionSimulada).length, 0) +
+    datos.solicitudes.filter((s) => s.userId === userId && s.ubicacion).length
+  );
+}
+
+/** Borra las ubicaciones guardadas de una persona: todas, o solo las de una jornada. */
+export function borrarUbicaciones(datos: Datos, userId: string, jornadaId?: string): Operacion[] {
+  const jornadas = datos.jornadas.filter((j) => j.userId === userId && (!jornadaId || j.id === jornadaId) && conUbicacion(j));
+  const solicitudes = jornadaId ? [] : datos.solicitudes.filter((s) => s.userId === userId && s.ubicacion);
+  return [
+    ...jornadas.map((j): Operacion => ({ accion: "guardar", coleccion: "jornadas", item: { ...j, marcas: j.marcas.map(sinUbicacion) } })),
+    ...solicitudes.map((s): Operacion => ({ accion: "guardar", coleccion: "solicitudes", item: sinUbicacion(s) })),
+    ...auditoria.registrar(userId, "Ubicación borrada", jornadaId ? "De una jornada" : "Todas las guardadas"),
+  ];
 }
 
 function aplicarCorreccion(datos: Datos, userId: string, c: CorreccionFichaje): Operacion[] {
@@ -345,6 +380,20 @@ export function borrarBorrador(datos: Datos, userId: string, clase: ClaseTramite
   ];
 }
 
+/** Añade un documento a un viaje que aún no se ha resuelto (los tickets suelen llegar después). */
+export function vincularDocumento(datos: Datos, comisionId: string, documentoId: string): Operacion[] {
+  const c = datos.comisiones.find((x) => x.id === comisionId);
+  const doc = datos.documentos.find((d) => d.id === documentoId);
+  if (!c || !doc) throw new Error("No se ha encontrado el viaje o el documento.");
+  if (c.estado === "aprobada" || c.estado === "rechazada") throw new Error("Ese viaje ya está resuelto. Elige otro o crea uno nuevo.");
+  if (c.adjuntos.includes(documentoId)) throw new Error("Ese documento ya estaba en este viaje.");
+  return [
+    { accion: "guardar", coleccion: "comisiones", item: { ...c, adjuntos: [...c.adjuntos, documentoId], actualizadaEn: new Date().toISOString() } },
+    ...(doc.tipo === "comision" ? [] : [{ accion: "guardar", coleccion: "documentos", item: { ...doc, tipo: "comision" } } as Operacion]),
+    ...auditoria.registrar(c.userId, "Justificante añadido a un viaje", `${doc.nombre} · ${tituloDe("comision", c)}`),
+  ];
+}
+
 /* ───────── Documentos ───────── */
 
 export function guardarDocumento(datos: Datos, doc: Documento): Operacion[] {
@@ -372,7 +421,7 @@ export function borrarDocumento(datos: Datos, id: string): Operacion[] {
   const editable = (t: { estado: string }) => t.estado === "borrador" || t.estado === "devuelta";
   const enviados = [...datos.solicitudes, ...datos.comisiones].some((t) => usa(t) && !editable(t));
   if (enviados || datos.comunicaciones.some((m) => usa(m) && m.estado === "enviada")) {
-    throw new Error("Está adjunto a una gestión o correo ya enviado, así que se conserva.");
+    throw new Error("Este documento va dentro de algo que ya enviaste, por eso no se puede borrar.");
   }
   return [
     { accion: "borrar", coleccion: "documentos", id },

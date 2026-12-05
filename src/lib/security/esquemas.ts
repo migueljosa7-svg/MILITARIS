@@ -46,6 +46,9 @@ const usuarioOVacio: Regla = (v) => v === "" || usuario(v);
 const contacto: Regla = (v) => CONTACTOS.some((c) => c.id === v);
 const rutaInterna: Regla = (v) => typeof v === "string" && v.length <= 300 && /^\/(fichaje|gestiones|documentos|perfil)?(\?[^\\\s]*)?$/.test(v);
 
+const entre = (min: number, max: number): Regla => (v) => typeof v === "number" && v >= min && v <= max;
+const ubicacion = forma({ lat: entre(-90, 90), lon: entre(-180, 180), margen: entre(0, 1_000_000), tomadaEn: momento });
+
 const paso = forma({ fecha: momento, estado: en(ESTADOS_TRAMITE), autorId: usuario, comentario: opcional(texto(2000)) });
 const tramite = {
   id,
@@ -91,7 +94,7 @@ export const ESQUEMAS: Record<Coleccion, Regla> = {
     id,
     userId: usuario,
     fecha: dia,
-    marcas: lista(forma({ tipo: en(MARCAS), hora: momento, ubicacionSimulada: opcional(texto(200)) }), 100),
+    marcas: lista(forma({ tipo: en(MARCAS), hora: momento, ubicacion: opcional(ubicacion), ubicacionSimulada: opcional(texto(200)) }), 100),
     corregida: opcional(logico),
   }),
   solicitudes: forma({
@@ -99,6 +102,7 @@ export const ESQUEMAS: Record<Coleccion, Regla> = {
     tipo: en(TIPOS_SOLICITUD),
     titulo: texto(300),
     motivo: texto(2000),
+    ubicacion: opcional(ubicacion),
     correccion: opcional(forma({ fecha: diaOVacio, entrada: hora, salida: hora, pausaMinutos: numero })),
   }),
   comisiones: forma({
@@ -156,7 +160,7 @@ export function prepararOperaciones(ops: Operacion[]): Operacion[] {
     if (op.accion === "borrar") return op;
     const item = sanear(op.item);
     if (!ESQUEMAS[op.coleccion](item)) {
-      throw new Error("Hay un dato con un formato no válido. No se ha guardado nada; revisa lo que has escrito.");
+      throw new Error("No se ha guardado porque hay un dato que no vale. Revisa las fechas y los números y prueba otra vez.");
     }
     return { ...op, item } as Operacion;
   });

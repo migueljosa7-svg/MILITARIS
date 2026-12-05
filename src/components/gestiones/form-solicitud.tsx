@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Campo, conError, Modal } from "@/components/comunes/basicos";
 import { CabeceraPaso, Opciones } from "@/components/comunes/pasos";
 import { SelectorAdjuntos } from "@/components/comunes/adjuntos";
+import { UbicacionSolicitud } from "@/components/fichaje/ubicacion";
 import { TIPOS_SOLICITUD } from "@/data/catalogos";
 import { sugerencia } from "@/data/plantillas";
 import { nombreDe } from "@/data/usuarios";
@@ -45,6 +46,8 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
   const [comprobar, setComprobar] = useState({ 1: revisar, 2: revisar });
   const [guardando, setGuardando] = useState(false);
 
+  const [inicialJson] = useState(() => JSON.stringify(s));
+  const sinGuardar = JSON.stringify(s) !== inicialJson;
   const todos = validarSolicitud(s, datos);
   const errores: ErroresCampos = Object.fromEntries(
     Object.entries(todos).filter(([c]) => comprobar[DE_FECHAS.includes(c) ? 1 : 2]),
@@ -76,13 +79,14 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
     setPaso(2);
   }
 
-  async function guardar(enviar: boolean) {
+  async function guardar(enviar: boolean): Promise<boolean> {
     if (enviar) {
       setComprobar({ 1: true, 2: true });
       const fallo = Object.keys(todos)[0];
       if (fallo) {
         setPaso(DE_FECHAS.includes(fallo) ? 1 : 2);
-        return enfocar(fallo);
+        enfocar(fallo);
+        return false;
       }
     }
     setGuardando(true);
@@ -94,12 +98,13 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
     );
     setGuardando(false);
     if (ok) onCerrar();
+    return ok;
   }
 
   const destinatario = s.responsableId ? nombreDe(s.responsableId) : null;
 
   return (
-    <Modal titulo={existe ? "Terminar tu solicitud" : "Nueva solicitud"} onCerrar={onCerrar} protegido>
+    <Modal titulo={existe ? "Terminar tu solicitud" : "Nueva solicitud"} onCerrar={onCerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
       <form
         noValidate
         className="grid grid-cols-[minmax(0,1fr)] gap-5"
@@ -186,6 +191,9 @@ export function FormSolicitud({ inicial, revisar, onCerrar }: { inicial: Solicit
                 onChange={(e) => { setEscrito((x) => ({ ...x, motivo: true })); cambiar({ motivo: e.target.value }); }}
               />
             </Campo>
+            {(s.tipo === "incidencia" || s.ubicacion) && !s.correccion && (
+              <UbicacionSolicitud valor={s.ubicacion} onCambiar={(ubicacion) => setS((a) => ({ ...a, ubicacion }))} />
+            )}
             <details className="rounded-xl border px-3" open={s.adjuntos.length > 0}>
               <summary className="font-semibold">Añadir foto o documento (opcional){s.adjuntos.length > 0 && ` · ${s.adjuntos.length}`}</summary>
               <div className="pb-3">

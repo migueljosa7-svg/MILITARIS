@@ -60,10 +60,10 @@ export function GestorPWA() {
   if (!pwa.listo) return null;
   const orden: Plataforma[] = [pwa.plataforma, ...(["ios", "android", "escritorio"] as const).filter((p) => p !== pwa.plataforma)];
   const comprobaciones: [string, boolean][] = [
-    ["Conexión segura (HTTPS o localhost)", pwa.contextoSeguro],
-    ["Funcionamiento sin conexión (service worker) disponible", pwa.soportaServiceWorker],
-    ["Service worker activo", pwa.serviceWorkerActivo],
-    ["Guardado local (IndexedDB)", pwa.soportaIndexedDB],
+    ["Conexión segura", pwa.contextoSeguro],
+    ["Puede funcionar sin internet", pwa.soportaServiceWorker],
+    ["Preparada para usar sin internet", pwa.serviceWorkerActivo],
+    ["Puede guardar en este dispositivo", pwa.soportaIndexedDB],
   ];
 
   return (
@@ -82,7 +82,9 @@ export function GestorPWA() {
           <p className="mt-2 text-sm text-muted-foreground">{GUIAS[p].nota}</p>
         </details>
       ))}
-      <ul className="grid gap-1 text-sm">
+      <details className="rounded-xl border px-3">
+      <summary className="font-semibold">Comprobaciones</summary>
+      <ul className="grid gap-1 pb-3 text-sm">
         {comprobaciones.map(([texto, ok]) => (
           <li key={texto} className="flex items-center gap-2">
             {ok ? <Check className="size-4 text-exito" aria-label="Sí" /> : <X className="size-4 text-destructive" aria-label="No" />}
@@ -90,6 +92,7 @@ export function GestorPWA() {
           </li>
         ))}
       </ul>
+      </details>
       {process.env.NODE_ENV !== "production" && (
         <p className="text-sm text-aviso">Modo desarrollo: el service worker solo se activa con «npm run build» y «npm start», o en el despliegue.</p>
       )}

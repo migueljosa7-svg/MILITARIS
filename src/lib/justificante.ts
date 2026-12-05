@@ -42,7 +42,7 @@ export function crearJustificante(u: UsuarioDemo, jornadas: Jornada[], periodo: 
         notas: [
           j.corregida ? "Corregida" : "",
           estadoDe(j) !== "finalizada" ? "Sin cerrar" : "",
-          j.marcas.some((x) => x.ubicacionSimulada) ? "Ubicación simulada" : "",
+          j.marcas.some((x) => x.ubicacion || x.ubicacionSimulada) ? "Con ubicación" : "",
         ].filter(Boolean).join(", "),
       };
     }),

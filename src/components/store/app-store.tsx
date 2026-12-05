@@ -20,7 +20,8 @@ interface Contexto {
   ajustes: Ajustes;
   usuario: UsuarioDemo | undefined;
   modo: ModoAlmacen;
-  aviso: Aviso | null;
+  /** Ajustes más recientes, para comprobarlos al terminar una tarea lenta. */
+  leerAjustes: () => Ajustes;
   avisar: (mensaje: string | Mensaje, tipo?: Aviso["tipo"]) => void;
   cerrarAviso: () => void;
   /**
@@ -37,10 +38,13 @@ interface Contexto {
 }
 
 const AppContext = createContext<Contexto | null>(null);
+const AvisoContext = createContext<Aviso | null>(null);
+
+export const useAviso = () => useContext(AvisoContext);
 
 const VACIO: Estado = {
   datos: { jornadas: [], solicitudes: [], comisiones: [], documentos: [], comunicaciones: [], eventos: [], bandeja: [], auditoria: [] },
-  ajustes: { usuarioActivoId: null, ubicacionSimulada: false },
+  ajustes: { usuarioActivoId: null, ubicacionActivada: false, letra: "normal" },
 };
 
 function aplicar(datos: Datos, ops: Operacion[]): Datos {
@@ -82,7 +86,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const datos = typeof mensaje === "string" ? { titulo: mensaje } : mensaje;
     clearTimeout(temporizador.current);
     setAviso({ ...datos, tipo, id: nuevoId("t") });
-    temporizador.current = setTimeout(() => setAviso(null), datos.detalle || tipo === "error" ? 10_000 : 5000);
+    // Los errores se quedan hasta que la persona los cierra.
+    if (tipo !== "error") temporizador.current = setTimeout(() => setAviso(null), datos.detalle ? 10_000 : 6000);
   }, []);
 
   const recargar = useCallback(async () => {
@@ -136,7 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return true;
       } catch (error) {
         console.error(error);
-        avisar("No se pudo guardar en el navegador (¿espacio lleno?). Se deshace el cambio.", "error");
+        avisar({ titulo: "No se ha podido guardar", detalle: "Puede que al móvil le quede poco espacio. Borra algún documento y prueba otra vez." }, "error");
         await recargar();
         return false;
       }
@@ -169,7 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const restablecer = useCallback(async () => {
     try {
-      await almacen.restablecer(actual.current.ajustes.usuarioActivoId);
+      await almacen.restablecer(actual.current.ajustes.usuarioActivoId, actual.current.ajustes.letra);
       await recargar();
       canal.current?.postMessage("cambio");
       avisar({ titulo: "Datos de demostración restablecidos", detalle: "Todo está como al principio." });
@@ -207,6 +212,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     cambiarAjustes({ usuarioActivoId: null });
   }, [cambiarAjustes]);
 
+  const leerAjustes = useCallback(() => actual.current.ajustes, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.letra = estado.ajustes.letra;
+  }, [estado.ajustes.letra]);
+
   const valor = useMemo<Contexto>(
     () => ({
       cargando,
@@ -215,7 +226,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ajustes: estado.ajustes,
       usuario: auth.buscarUsuario(estado.ajustes.usuarioActivoId),
       modo,
-      aviso,
+      leerAjustes,
       avisar,
       cerrarAviso,
       ejecutar,
@@ -226,10 +237,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       exportar,
       importar,
     }),
-    [cargando, errorCarga, estado, modo, aviso, avisar, cerrarAviso, ejecutar, cambiarAjustes, iniciarSesion, cerrarSesion, restablecer, exportar, importar],
+    [cargando, errorCarga, estado, modo, leerAjustes, avisar, cerrarAviso, ejecutar, cambiarAjustes, iniciarSesion, cerrarSesion, restablecer, exportar, importar],
   );
 
-  return <AppContext.Provider value={valor}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={valor}>
+      <AvisoContext.Provider value={aviso}>{children}</AvisoContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 export function useApp() {

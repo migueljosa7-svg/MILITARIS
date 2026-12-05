@@ -82,7 +82,7 @@ export function PanelResponsable() {
           { id: "revisar", texto: "Revisar", contador: pendientes.length },
           { id: "personal", texto: "Personal" },
           { id: "informes", texto: "Informes" },
-          { id: "auditoria", texto: "Auditoría" },
+          { id: "auditoria", texto: "Registro" },
         ]}
       />
 
@@ -170,7 +170,7 @@ export function PanelResponsable() {
 
       {vista === "auditoria" && (
         <>
-          <p className="text-sm text-muted-foreground">Registro de demostración. No es una auditoría segura: los datos locales pueden modificarse.</p>
+          <p className="text-sm text-muted-foreground">Lista de lo que se ha ido haciendo. Es de ejemplo y se puede modificar.</p>
           <ol className="divide-y" data-testid="auditoria">
             {registros.slice(0, limite).map((a) => (
               <li key={a.id} className="py-2">

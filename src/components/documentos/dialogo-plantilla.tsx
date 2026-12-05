@@ -55,7 +55,7 @@ export function DialogoPlantilla({ plantilla, onCerrar }: { plantilla: Plantilla
   }
 
   return (
-    <Modal titulo={plantilla.nombre} descripcion="Tus datos de perfil ya van incluidos." onCerrar={onCerrar} protegido>
+    <Modal titulo={plantilla.nombre} descripcion="Tus datos de perfil ya van incluidos." onCerrar={onCerrar} protegido sinGuardar={asunto !== plantilla.asunto || cuerpo !== plantilla.cuerpo}>
       <Campo id="p-asunto" etiqueta="Asunto" error={errorAsunto}>
         <Input {...conError("p-asunto", errorAsunto)} value={asunto} maxLength={100} onChange={(e) => setAsunto(e.target.value)} />
       </Campo>

@@ -61,6 +61,16 @@
   html {
     font-size: 106.25%;
   }
+  html[data-letra="grande"] {
+    font-size: 118.75%;
+  }
+  html[data-letra="muy-grande"] {
+    font-size: 131.25%;
+  }
+  /* Un texto largo (un correo, un nombre de archivo) nunca ensancha la pantalla. */
+  .grid > * {
+    min-width: 0;
+  }
   /* Sin esto, un grupo de campos se ensancha con los nombres largos y desborda el móvil. */
   fieldset {
     min-width: 0;
@@ -74,6 +84,7 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
   }
   button:not(:disabled),

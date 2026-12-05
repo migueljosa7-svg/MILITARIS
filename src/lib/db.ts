@@ -22,7 +22,17 @@ export const COLECCIONES: Coleccion[] = [
   "auditoria",
 ];
 
-export const AJUSTES_INICIALES: Ajustes = { usuarioActivoId: null, ubicacionSimulada: false };
+export const AJUSTES_INICIALES: Ajustes = { usuarioActivoId: null, ubicacionActivada: false, letra: "normal" };
+
+/** Reconstruye los ajustes solo con claves conocidas y valores válidos. */
+export function normalizarAjustes(v: unknown): Ajustes {
+  const a = (typeof v === "object" && v !== null ? v : {}) as Partial<Record<keyof Ajustes, unknown>>;
+  return {
+    usuarioActivoId: typeof a.usuarioActivoId === "string" ? a.usuarioActivoId : null,
+    ubicacionActivada: a.ubicacionActivada === true,
+    letra: a.letra === "grande" || a.letra === "muy-grande" ? a.letra : "normal",
+  };
+}
 
 export interface Estado {
   datos: Datos;
@@ -80,7 +90,7 @@ async function leerTodo(bd: IDBPDatabase): Promise<Estado> {
   ]);
   await tx.done;
   const datos = Object.fromEntries(COLECCIONES.map((c, i) => [c, listas[i]])) as unknown as Datos;
-  return { datos, ajustes: { ...AJUSTES_INICIALES, ...ajustes } };
+  return { datos, ajustes: normalizarAjustes(ajustes) };
 }
 
 export async function cargarEstado(): Promise<{ estado: Estado; modo: ModoAlmacen }> {
@@ -133,9 +143,9 @@ async function reemplazarEstado(estado: Estado): Promise<void> {
   await escribirTodo(await abrir(), estado);
 }
 
-export async function restablecerDemo(usuarioActivoId: string | null): Promise<void> {
+export async function restablecerDemo(usuarioActivoId: string | null, letra: Ajustes["letra"] = "normal"): Promise<void> {
   const estado = estadoInicial();
-  estado.ajustes.usuarioActivoId = usuarioActivoId;
+  estado.ajustes = { ...estado.ajustes, usuarioActivoId, letra };
   await reemplazarEstado(estado);
 }
 

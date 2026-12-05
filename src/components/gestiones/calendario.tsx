@@ -36,7 +36,7 @@ function FormRecordatorio({ fechaInicial, onCerrar }: { fechaInicial: string; on
   }
 
   return (
-    <Modal titulo="Nuevo recordatorio" onCerrar={onCerrar} protegido>
+    <Modal titulo="Nuevo recordatorio" onCerrar={onCerrar} protegido sinGuardar={titulo.trim() !== ""}>
       <form noValidate onSubmit={guardar} className="grid gap-3">
         <Campo id="r-titulo" etiqueta="¿Qué quieres recordar?" error={errores.titulo}>
           <Input {...conError("r-titulo", errores.titulo)} value={titulo} maxLength={100} onChange={(e) => setTitulo(e.target.value)} />
@@ -72,8 +72,8 @@ function Evento({ e }: { e: EventoCalendario }) {
         {e.tipo === "recordatorio" && (
           <span className="ml-auto flex gap-2">
             <Button size="sm" variant="outline" onClick={() => ejecutar((d) => completarEvento(d, e.id, !e.completado))}>{e.completado ? "Reabrir" : "Hecho"}</Button>
-            <BotonConfirmar className="h-12" confirmar="¿Borrar?" onConfirmar={() => ejecutar((d) => borrarEvento(d, e.id), "Recordatorio borrado")}>
-              <Trash2 className="size-4" aria-label="Borrar recordatorio" />
+            <BotonConfirmar className="h-12" etiqueta="Borrar recordatorio" pregunta={`¿Borrar «${e.titulo}»?`} si="Sí, borrar" onConfirmar={() => ejecutar((d) => borrarEvento(d, e.id), "Recordatorio borrado")}>
+              <Trash2 className="size-5" aria-hidden />
             </BotonConfirmar>
           </span>
         )}

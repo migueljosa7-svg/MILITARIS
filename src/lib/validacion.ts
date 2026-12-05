@@ -17,11 +17,13 @@ export const NOMBRES_CAMPOS: Record<string, string> = {
   "correccion.pausaMinutos": "Minutos de pausa",
 };
 
+const anioRaro = (d: string) => d < "2000-01-01" || d > "2100-12-31";
+
 function validarFechas(e: ErroresCampos, inicio: string, fin: string, finObligatoria: boolean) {
   if (!inicio) e.fechaInicio = "Indica la fecha de inicio.";
-  else if (!esDiaValido(inicio)) e.fechaInicio = "La fecha de inicio no es válida.";
+  else if (!esDiaValido(inicio) || anioRaro(inicio)) e.fechaInicio = "Revisa la fecha de inicio: el año no parece correcto.";
   if (finObligatoria && !fin) e.fechaFin = "Indica la fecha de fin.";
-  else if (fin && !esDiaValido(fin)) e.fechaFin = "La fecha de fin no es válida.";
+  else if (fin && (!esDiaValido(fin) || anioRaro(fin))) e.fechaFin = "Revisa la fecha de fin: el año no parece correcto.";
   else if (fin && inicio && fin < inicio) e.fechaFin = "La fecha de fin no puede ser anterior a la de inicio.";
 }
 
@@ -79,8 +81,8 @@ export function validarComision(c: Comision): ErroresCampos {
   if (c.destino.trim().length < 2) e.destino = "Indica el destino (inventado).";
   validarFechas(e, c.fechaInicio, c.fechaFin, true);
   if (!c.transporte) e.transporte = "Elige el medio de transporte.";
-  if (c.transporte === "vehiculo-propio" && !(c.kilometros > 0)) e.kilometros = "Indica los kilómetros previstos.";
-  if (c.kilometros < 0) e.kilometros = "Los kilómetros no pueden ser negativos.";
-  if (c.otrosGastos < 0) e.otrosGastos = "El importe no puede ser negativo.";
+  if (c.transporte === "vehiculo-propio" && c.kilometros === 0) e.kilometros = "Indica los kilómetros previstos.";
+  if (c.kilometros < 0 || c.kilometros > 20_000) e.kilometros = "Escribe solo el número de kilómetros, por ejemplo 120.";
+  if (c.otrosGastos < 0 || c.otrosGastos > 100_000) e.otrosGastos = "Escribe solo el importe, por ejemplo 12,50.";
   return e;
 }

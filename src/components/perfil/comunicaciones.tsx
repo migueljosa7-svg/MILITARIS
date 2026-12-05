@@ -29,7 +29,10 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
   const esBorradorGuardado = datos.comunicaciones.some((x) => x.id === inicial.id);
   const firma = `\n\n${usuario.empleo} ${nombreCompleto(usuario)}\n${usuario.unidad}`;
 
-  async function guardar(enviar: boolean) {
+  const [inicialJson] = useState(() => JSON.stringify(inicial));
+  const sinGuardar = JSON.stringify(m) !== inicialJson;
+
+  async function guardar(enviar: boolean): Promise<boolean> {
     const fallos: ErroresCampos = {};
     if (enviar) {
       if (!m.destinatarios.length) fallos.destinatarios = "Elige al menos un destinatario.";
@@ -37,17 +40,18 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
       if (m.cuerpo.trim().length < 5) fallos.cuerpo = "Escribe el mensaje.";
     }
     setErrores(fallos);
-    if (Object.keys(fallos).length) return;
+    if (Object.keys(fallos).length) return false;
     setGuardando(true);
     const ok = await ejecutar((d) => guardarComunicacion(d, usuario, m, enviar), enviar
       ? { titulo: "Mensaje enviado (simulado)", detalle: "Queda guardado en Mensajes. No ha salido ningún correo real." }
       : { titulo: "Guardado para luego", detalle: "Lo tienes en Mensajes y en «Mis pendientes»." });
     setGuardando(false);
     if (ok) onCerrar();
+    return ok;
   }
 
   return (
-    <Modal titulo={esBorradorGuardado ? "Borrador" : "Nuevo aviso / correo"} descripcion="Simulado: nunca se envía nada fuera de este dispositivo." onCerrar={onCerrar} protegido>
+    <Modal titulo={esBorradorGuardado ? "Borrador" : "Nuevo aviso / correo"} descripcion="Simulado: nunca se envía nada fuera de este dispositivo." onCerrar={onCerrar} protegido sinGuardar={sinGuardar} onGuardar={() => guardar(false)}>
       <form noValidate className="grid gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); void guardar(true); }}>
         <Campo id="m-plantilla" etiqueta="Usar plantilla (opcional)">
           <NativeSelect
@@ -95,8 +99,8 @@ function FormCorreo({ inicial, onCerrar }: { inicial: Comunicacion; onCerrar: ()
           <Button type="submit" size="lg" disabled={guardando}><Send aria-hidden /> Enviar (simulado)</Button>
           <Button type="button" variant="outline" disabled={guardando} onClick={() => guardar(false)}>Guardar borrador</Button>
           {esBorradorGuardado && (
-            <BotonConfirmar confirmar="Pulsa otra vez para descartar" onConfirmar={async () => { if (await ejecutar((d) => borrarComunicacion(d, usuario.id, m.id), "Borrador descartado")) onCerrar(); }}>
-              Descartar borrador
+            <BotonConfirmar pregunta="¿Borrar este borrador?" si="Sí, borrar" onConfirmar={async () => { if (await ejecutar((d) => borrarComunicacion(d, usuario.id, m.id), "Borrador descartado")) onCerrar(); }}>
+              Borrar borrador
             </BotonConfirmar>
           )}
         </div>

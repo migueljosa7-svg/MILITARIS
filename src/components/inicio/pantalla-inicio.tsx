@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Camera, Clock, FilePlus2, HelpCircle, Inbox, Repeat } from "lucide-react";
+import { ALargeSmall, Camera, Clock, FilePlus2, HelpCircle, Inbox, Repeat } from "lucide-react";
 import { useSesion } from "@/components/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Tarjeta, Vacio } from "@/components/comunes/basicos";
@@ -39,11 +39,11 @@ export function PantallaInicio() {
         <div className="grid gap-6">
           <TarjetaJornada />
           <section aria-label="Acciones rápidas">
-            <h2 className="mb-3 text-xl font-bold">¿Qué necesitas hacer hoy?</h2>
+            <h2 className="mb-3 text-xl font-bold">¿Qué necesitas hacer?</h2>
             <ul className="grid grid-cols-2 gap-3">
               {acciones.map(({ href, texto, ayuda, Icono }) => (
                 <li key={texto}>
-                  <Link href={href} className="flex h-full min-h-32 flex-col items-center justify-center gap-1 rounded-2xl border-2 bg-card p-3 text-center shadow-sm hover:bg-accent active:scale-[0.98]">
+                  <Link href={href} className="flex h-full min-h-32 flex-col items-center justify-center gap-1 rounded-2xl border-2 bg-card p-2 text-center shadow-sm hover:bg-accent active:scale-[0.98]">
                     <Icono className="size-10 text-primary" aria-hidden />
                     <span className="text-lg leading-tight font-bold">{texto}</span>
                     <span className="text-sm text-muted-foreground">{ayuda}</span>
@@ -51,34 +51,43 @@ export function PantallaInicio() {
                 </li>
               ))}
             </ul>
-            <Button asChild variant="outline" size="lg" className="mt-3 h-auto min-h-14 w-full bg-card py-3 whitespace-normal">
-              <Link href="/perfil?tab=asistente"><HelpCircle aria-hidden /> Necesito ayuda o enviar un aviso</Link>
-            </Button>
           </section>
         </div>
 
         <div className="grid gap-6">
-          {avisosNuevos.length > 0 && (
-            <Tarjeta titulo="Novedades">
-              <ul className="grid gap-3">{avisosNuevos.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
-              <Button asChild variant="outline">
-                <Link href="/gestiones?tab=bandeja&filtro=notificacion">Ver mis avisos ({avisosNuevos.length})</Link>
-              </Button>
-            </Tarjeta>
-          )}
-          <Tarjeta titulo="Te queda por hacer">
-            {pendientes.length === 0 ? (
-              <Vacio texto="Nada pendiente. ¡Todo al día!" />
-            ) : (
-              <>
-                <ul className="grid gap-3">{pendientes.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
-                {pendientes.length > 2 && (
-                  <Button asChild variant="outline"><Link href="/gestiones?tab=bandeja">Ver los {pendientes.length}</Link></Button>
-                )}
-              </>
+          <section aria-label="Mis cosas" className="grid gap-3">
+            <h2 className="text-xl font-bold">Mis cosas</h2>
+            {avisosNuevos.length > 0 && (
+              <Tarjeta titulo="Novedades">
+                <ul className="grid gap-3">{avisosNuevos.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
+                <Button asChild variant="outline">
+                  <Link href="/gestiones?tab=bandeja&filtro=notificacion">Ver mis avisos ({avisosNuevos.length})</Link>
+                </Button>
+              </Tarjeta>
             )}
-          </Tarjeta>
-          <BotonInstalar />
+            <Tarjeta titulo="Te queda por hacer">
+              {pendientes.length === 0 ? (
+                <Vacio texto="Nada pendiente. ¡Todo al día!" />
+              ) : (
+                <>
+                  <ul className="grid gap-3">{pendientes.slice(0, 2).map((b) => <ElementoLista key={b.id} item={b} simple />)}</ul>
+                  {pendientes.length > 2 && (
+                    <Button asChild variant="outline"><Link href="/gestiones?tab=bandeja">Ver los {pendientes.length}</Link></Button>
+                  )}
+                </>
+              )}
+            </Tarjeta>
+          </section>
+          <section aria-label="Ayuda" className="grid gap-3">
+            <h2 className="text-xl font-bold">Ayuda</h2>
+            <Button asChild variant="outline" size="lg" className="h-auto min-h-14 bg-card py-3 whitespace-normal">
+              <Link href="/perfil?tab=asistente"><HelpCircle aria-hidden /> Necesito ayuda o enviar un aviso</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="h-auto min-h-14 bg-card py-3 whitespace-normal">
+              <Link href="/perfil?tab=ajustes"><ALargeSmall aria-hidden /> Ver la letra más grande</Link>
+            </Button>
+            <BotonInstalar />
+          </section>
         </div>
       </div>
 
