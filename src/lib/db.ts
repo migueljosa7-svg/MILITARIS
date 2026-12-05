@@ -40,6 +40,11 @@ function abrir(): Promise<IDBPDatabase> {
       }
       if (!bd.objectStoreNames.contains(META)) bd.createObjectStore(META);
     },
+    blocking() {
+      // Otra pestaña trae una versión más nueva de la base de datos: se cede el paso.
+      void conexion?.then((bd) => bd.close());
+      conexion = null;
+    },
     terminated() {
       conexion = null;
     },
@@ -99,13 +104,22 @@ export async function persistir(ops: Operacion[], resultante: Estado): Promise<v
   }
   const bd = await abrir();
   const tx = bd.transaction([...COLECCIONES, META], "readwrite");
-  const tareas: Promise<unknown>[] = ops.map((op) =>
-    op.accion === "guardar"
-      ? tx.objectStore(op.coleccion).put(op.item)
-      : tx.objectStore(op.coleccion).delete(op.id),
-  );
-  tareas.push(tx.objectStore(META).put(resultante.ajustes, "ajustes"));
-  await Promise.all([...tareas, tx.done]);
+  const tareas: Promise<unknown>[] = [tx.done];
+  try {
+    for (const op of ops) {
+      tareas.push(
+        op.accion === "guardar"
+          ? tx.objectStore(op.coleccion).put(op.item)
+          : tx.objectStore(op.coleccion).delete(op.id),
+      );
+    }
+    tareas.push(tx.objectStore(META).put(resultante.ajustes, "ajustes"));
+  } catch (error) {
+    tx.abort();
+    await Promise.allSettled(tareas);
+    throw error;
+  }
+  await Promise.all(tareas);
 }
 
 async function reemplazarEstado(estado: Estado): Promise<void> {

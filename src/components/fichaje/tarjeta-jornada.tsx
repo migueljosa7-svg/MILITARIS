@@ -11,7 +11,7 @@ import { useAhora } from "@/components/comunes/hooks";
 import { ESTADOS_JORNADA, MARCAS, UBICACION_FICTICIA } from "@/data/catalogos";
 import { fichar } from "@/lib/acciones";
 import { aISODia, formatoDia, formatoDuracion, formatoHora } from "@/lib/fechas";
-import { estadoDe, estaOlvidada, jornadaActual, minutosEntre, rangoPeriodo } from "@/lib/fichaje";
+import { estadoDe, jornadaActual, jornadaOlvidada, minutosEntre, rangoPeriodo } from "@/lib/fichaje";
 import { cn } from "@/lib/utils";
 import type { EstadoJornada, TipoMarca } from "@/types";
 
@@ -58,7 +58,7 @@ export function TarjetaJornada() {
   const ahora = ultimaMarca && new Date(ultimaMarca.hora) > reloj ? new Date(ultimaMarca.hora) : reloj;
 
   const estado = estadoDe(propia);
-  const olvidada = propia ? estaOlvidada(propia, ahora) : false;
+  const olvidada = jornadaOlvidada(datos.jornadas, usuario.id, ahora);
   const hoy = aISODia(ahora);
   const minutosHoy = minutosEntre(datos.jornadas, usuario.id, hoy, hoy, ahora);
   const semana = rangoPeriodo("semana", ahora);
@@ -106,12 +106,12 @@ export function TarjetaJornada() {
         </div>
       </div>
 
-      {olvidada && propia && (
+      {olvidada && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-aviso-fondo p-3 text-aviso">
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
-          <p className="flex-1">Tienes una jornada sin cerrar del {formatoDia(propia.fecha)}.</p>
+          <p className="flex-1">Tienes una jornada sin cerrar del {formatoDia(olvidada.fecha)}.</p>
           <Button asChild variant="outline" size="sm">
-            <Link href={`/fichaje?corregir=${propia.fecha}`}>Corregir hora</Link>
+            <Link href={`/fichaje?corregir=${olvidada.fecha}`}>Corregir hora</Link>
           </Button>
         </div>
       )}

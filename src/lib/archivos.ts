@@ -32,6 +32,10 @@ export function dataUrlABlob(dataUrl: string, mime: string): Blob {
   return new Blob([dataUrlABytes(dataUrl)], { type: mime });
 }
 
+export function descargarDocumento(doc: { nombre: string; mime: string; dataUrl: string }) {
+  descargar(doc.nombre, dataUrlABlob(doc.dataUrl, doc.mime));
+}
+
 export function formatoTamano(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

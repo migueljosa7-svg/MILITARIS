@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Demostración de gestiones administrativas cotidianas con datos 100% ficticios.",
   applicationName: "MILITARIS",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "MILITARIS", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "MILITARIS", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/icons/icono.svg", type: "image/svg+xml" },

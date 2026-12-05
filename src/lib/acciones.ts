@@ -413,7 +413,7 @@ export function guardarComunicacion(
             categoria: "notificacion",
             titulo: `Mensaje: ${asunto}`,
             detalle: `De ${nombreCompleto(usuario)} (simulado).`,
-            href: "/perfil?tab=comunicaciones",
+            href: `/perfil?tab=comunicaciones&ver=${item.id}`,
             refId: item.id,
           }),
         );
@@ -439,7 +439,7 @@ export function borrarComunicacion(datos: Datos, userId: string, id: string): Op
   return [
     { accion: "borrar", coleccion: "comunicaciones", id },
     ...borrarBandejaDe(datos, id),
-    auditar(userId, "Borrador de correo eliminado", id),
+    auditar(userId, "Borrador de correo eliminado", datos.comunicaciones.find((m) => m.id === id)?.asunto || "(sin asunto)"),
   ];
 }
 

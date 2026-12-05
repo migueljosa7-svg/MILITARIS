@@ -6,6 +6,7 @@ import { useSesion } from "@/components/store/app-store";
 import { ESTADOS_TRAMITE, TIPOS_SOLICITUD, TRANSPORTES } from "@/data/catalogos";
 import { nombreDe } from "@/data/usuarios";
 import type { ClaseTramite } from "@/lib/acciones";
+import { descargarDocumento } from "@/lib/archivos";
 import { calcularComision, euros } from "@/lib/comisiones";
 import { formatoMomento, formatoRango } from "@/lib/fechas";
 import type { Comision, Solicitud } from "@/types";
@@ -69,7 +70,9 @@ export function ResumenTramite({ clase, tramite, enlazarAdjuntos = true }: { cla
               {enlazarAdjuntos ? (
                 <Link href={`/documentos?ver=${d.id}`} className="min-w-0 truncate underline">{d.nombre}</Link>
               ) : (
-                <span className="min-w-0 truncate">{d.nombre}</span>
+                <button type="button" className="min-h-12 min-w-0 truncate text-left underline" onClick={() => descargarDocumento(d)}>
+                  Descargar {d.nombre}
+                </button>
               )}
             </li>
           ))}

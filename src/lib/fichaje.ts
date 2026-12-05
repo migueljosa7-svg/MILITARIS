@@ -18,11 +18,18 @@ export function jornadasDe(jornadas: Jornada[], userId: string): Jornada[] {
     .sort((a, b) => b.marcas[0].hora.localeCompare(a.marcas[0].hora));
 }
 
-/** Jornada que gobierna el botón de fichaje: la abierta o, si no hay, la última de hoy. */
+/**
+ * Jornada que gobierna el botón de fichaje: la abierta o, si no hay, la última de hoy.
+ * Las jornadas olvidadas se excluyen: solo se arreglan con una corrección.
+ */
 export function jornadaActual(jornadas: Jornada[], userId: string, ahora: Date): Jornada | undefined {
-  const propias = jornadasDe(jornadas, userId);
+  const propias = jornadasDe(jornadas, userId).filter((j) => !estaOlvidada(j, ahora));
   const abierta = propias.find((j) => estadoDe(j) !== "finalizada");
   return abierta ?? propias.find((j) => j.fecha === aISODia(ahora));
+}
+
+export function jornadaOlvidada(jornadas: Jornada[], userId: string, ahora: Date): Jornada | undefined {
+  return jornadasDe(jornadas, userId).find((j) => estaOlvidada(j, ahora));
 }
 
 export function estaOlvidada(j: Jornada, ahora: Date): boolean {
